@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LANSync</title>
+    <link rel="stylesheet" href="/static/css/style.css" />
+    <script src="/static/vendor/hls.min.js" defer></script>
+    <script src="/static/vendor/subtitles-octopus.js" defer></script>
+    <script type="module" src="/static/js/library.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>LANSync</strong><button id="back" hidden>Library</button
+      ><button id="current" hidden>Now playing</button
+      ><span id="connection" role="status">Connecting…</span>
+    </header>
+    <main>
+      <section id="library">
+        <div class="row">
+          <h1>Videos</h1>
+          <input
+            type="search"
+            id="search"
+            placeholder="Search videos"
+            aria-label="Search videos"
+          />
+          <select id="sort" aria-label="Sort videos">
+            <option value="name">Name</option>
+            <option value="duration">Longest first</option>
+            <option value="size">Largest first</option>
+            <option value="modified">Newest first</option>
+          </select>
+          <button id="refresh">Refresh</button>
+        </div>
+        <div id="grid">Scanning…</div>
+      </section>
+      <section id="player" hidden>
+        <h1 id="title"></h1>
+        <div id="screen">
+          <div id="stage">
+            <video playsinline preload="auto"></video
+            ><button id="join" hidden>Join Playback</button>
+          </div>
+          <div class="row">
+            <span id="elapsed">0:00</span
+            ><input
+              aria-label="Seek"
+              id="seek"
+              type="range"
+              step=".01"
+              value="0"
+            /><span id="total"></span>
+          </div>
+          <div class="row">
+            <button id="prev">Previous</button><button id="play">Play</button
+            ><button id="next">Next</button> <button id="mute">Mute</button
+            ><input
+              id="volume"
+              type="range"
+              aria-label="Volume"
+              min="0"
+              max="1"
+              step=".01"
+              value="1"
+            />
+            <select id="speed" aria-label="Playback speed">
+              <option>0.5</option>
+              <option>0.75</option>
+              <option selected value="1">1×</option>
+              <option>1.25</option>
+              <option>1.5</option>
+              <option>2</option>
+            </select>
+            <button id="full">Fullscreen</button
+            ><span role="status" id="status"></span>
+          </div>
+        </div>
+        <div class="row">
+          <label
+            >Audio
+            <select id="audio"></select
+          ></label>
+          <label
+            >Subtitles
+            <select id="subs"></select
+          ></label>
+          <label
+            >Delay (s)
+            <input
+              type="number"
+              id="delay"
+              value="0"
+              step=".1"
+              min="-60"
+              max="60"
+          /></label>
+          <label
+            >Size
+            <select id="size">
+              <option>80%</option>
+              <option selected>100%</option>
+              <option>125%</option>
+              <option>150%</option>
+            </select></label
+          >
+          <label>Text <input type="color" id="color" value="#ffffff" /></label>
+        </div>
+        <details id="details">
+          <summary>Stream information</summary>
+          <pre id="info"></pre>
+        </details>
+      </section>
+      <p id="error" role="alert"></p>
+    </main>
+  </body>
+</html>

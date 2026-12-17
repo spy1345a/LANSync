@@ -1,0 +1,63 @@
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from lansync.server import create_app
+from lansync.sync import Session
+
+
+def test_serialized_controls_and_stale_revisions():
+    session = Session(None)
+    session.media = "same"
+    session.duration = 100
+    session.selected_at = session.rev = 5
+
+    def control(who, op, value=None, revision=5):
+        session.command(
+            who, {"op": op, "value": value, "media": "same", "revision": revision}
+        )
+
+    control(1, "play")
+    control(2, "pause")
+    control(2, "seek", 22)
+    control(1, "seek", 4, revision=3)
+    control(2, "seek", float("nan"))
+    assert not session.playing and session.rev == 8 and session.base == 22
+    control(1, "play")
+    control(2, "buffer")
+    control(1, "buffer")
+    session.ready(1)
+    assert session.position(session.at + 5) == session.base
+    session.ready(2)
+    assert session.position(session.at + 5) == pytest.approx(session.base + 5)
+
+
+def test_control(movie):
+    with TestClient(create_app(movie)) as c:
+        key = c.get("/api/library").json()[0]["id"]
+        c.get("/api/info/" + key)
+
+        def join():
+            return c.websocket_connect("/ws", headers={"origin": "http://testserver"})
+
+        with (
+            pytest.raises(WebSocketDisconnect),
+            c.websocket_connect("/ws", headers={"origin": "https://other"}),
+        ):
+            pass
+        with join() as a, join() as b:
+            a.receive_json()
+            assert a.receive_json()["viewers"] == 2
+            b.receive_json()
+            a.send_json({"op": "select", "value": key})
+            assert b.receive_json()["playing"]
+            b.send_json({"op": "buffer", "media": key})
+            s = b.receive_json()
+            assert s["buffering"]
+            b.send_json({"op": "ready", "media": key})
+            assert not b.receive_json()["buffering"]
+            a.send_json({"op": "seek", "value": 7, "media": key})
+            assert b.receive_json()["position"] >= 7
+            b.send_text("broken")
+            with pytest.raises(WebSocketDisconnect):
+                b.receive_json()

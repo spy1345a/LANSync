@@ -1,0 +1,8 @@
+Bundled in lansync/static/vendor:
+hls.js 1.6.16 (Apache-2.0): HLS-LICENSE, Apache-2.0.txt
+libass-wasm 4.1.0 (JavascriptSubtitlesOctopus and native dependencies):
+OCTOPUS-LICENSE, COPYRIGHT. These unmodified, separately loaded worker files
+may be replaced or rebuilt. Corresponding source, dependency versions and
+build scripts:
+https://github.com/libass/JavascriptSubtitlesOctopus/tree/f5ead60c287fd6b84d4561a3b4fcc65dcd0d1f54
+Roboto Latin regular 5.2.5 via Fontsource: FONT-LICENSE

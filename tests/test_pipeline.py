@@ -1,0 +1,61 @@
+import asyncio
+import subprocess
+
+from conftest import generate
+from fastapi.testclient import TestClient
+
+from lansync.hardware.capabilities import Device, Hardware
+from lansync.library import Library
+from lansync.pipeline import Manager
+from lansync.server import create_app
+
+
+def test_seek_fallback(movie):
+    hw = Hardware([Device("vaapi", "/nonexistent", decode={"h264"}, encode={"h264"})])
+    with TestClient(create_app(movie, hw)) as c:
+        url = "/hls/" + c.get("/api/library").json()[0]["id"]
+        r = c.get(url + "/encode/2.ts")
+        assert r.content[:1] == b"G"
+        assert "cpu → H.264 cpu" == c.get(url + "/stats").json()["pipeline"]
+        assert len(c.app.state.manager.failed) == 3
+        assert c.get(url + "/encode/2.ts").content == r.content
+
+
+def test_remux(tmp_path):
+    f = generate(tmp_path / "a.mkv", audio="ac3")
+    with TestClient(create_app(f)) as c:
+        url = "/hls/" + c.get("/api/library").json()[0]["id"]
+        assert "#EXTINF" in c.get(url + "/copy.m3u8").text
+        data = c.get(url + "/copy/1.ts").content
+        pts = subprocess.check_output(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_packets",
+                "-show_entries",
+                "packet=pts_time",
+                "-of",
+                "csv=p=0",
+                "-",
+            ],
+            input=data,
+        )
+        times = [float(line.split(b",")[0]) for line in pts.splitlines() if line]
+        assert len(times) == 96 and 4.99 <= min(times) < 5.05 and max(times) < 9.01
+        assert c.get(url + "/audio/1.ts?audio=0").content.startswith(b"G")
+
+
+def test_sharing(movie):
+    async def exercise():
+        lib = Library(movie)
+        key, m = next(iter(lib.items.items()))
+        await lib.metadata(key)
+        manager = Manager(Hardware(), 1)
+        jobs = [manager.get((key, "encode", -1, -1, 0), m, 0, 4) for _ in range(4)]
+        data = await asyncio.gather(*jobs)
+        assert all(d is data[0] for d in data)
+        assert not manager.jobs and not manager.refs
+        await manager.close()
+
+    asyncio.run(exercise())

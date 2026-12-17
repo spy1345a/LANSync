@@ -1,0 +1,148 @@
+import socket
+import threading
+import time
+
+import pytest
+import uvicorn
+from conftest import generate
+from playwright.sync_api import sync_playwright
+
+from lansync.hardware.capabilities import Device, Hardware
+from lansync.server import create_app
+
+
+@pytest.fixture
+def party(tmp_path):
+    generate(tmp_path / "Direct.mp4", duration=24)
+    generate(tmp_path / "Remux.mkv", audio="ac3", duration=24, extra=["-map", "1:a"])
+    generate(tmp_path / "Transcode.avi", codec="mpeg4", audio="mp3", duration=24)
+    (tmp_path / "Remux.srt").write_text("1\n00:00:00,000 --> 00:00:20,000\nTest\n")
+    (tmp_path / "Direct.ass").write_text("""[Script Info]
+ScriptType: v4.00+
+PlayResX: 320
+PlayResY: 180
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Roboto,22,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:23.00,Default,,0,0,0,,Watch
+""")
+    hw = Hardware([Device("vaapi", "/missing", encode={"h264"})])
+    app = create_app(tmp_path, hw)
+    with socket.create_server(("127.0.0.1", 0)) as sock:
+        server = uvicorn.Server(
+            uvicorn.Config(app, access_log=False, log_level="error")
+        )
+        thread = threading.Thread(
+            target=server.run, kwargs={"sockets": [sock]}, daemon=True
+        )
+        thread.start()
+        with sync_playwright() as p:
+            browser = p.chromium.launch(
+                args=["--autoplay-policy=no-user-gesture-required"]
+            )
+
+            def join():
+                page = browser.new_context().new_page()
+                page.add_init_script(
+                    "window.WebSocket=class extends WebSocket{constructor(...args){super(...args);window.socket=this}}"
+                )
+                page.on("pageerror", lambda e: print("JS error:", e))
+                page.on(
+                    "console",
+                    lambda m: print(m.text[:300]) if m.type == "error" else None,
+                )
+                page.on(
+                    "response",
+                    lambda r: print(r.url, r.status) if r.status >= 400 else None,
+                )
+                page.goto("http://127.0.0.1:" + str(sock.getsockname()[1]))
+                page.wait_for_selector(".online")
+                return page
+
+            try:
+                yield join, app
+            finally:
+                browser.close()
+                server.should_exit = True
+                thread.join(6)
+                assert not thread.is_alive()
+
+
+def position(p):
+    return p.locator("video").evaluate("v=>v.currentTime")
+
+
+def playing(page, after):
+    try:
+        page.wait_for_function(
+            "n=>{const v=document.querySelector('video');return !v.paused&&v.readyState>=3&&v.currentTime>n&&v.getVideoPlaybackQuality().totalVideoFrames>0}",
+            arg=after,
+            timeout=18000,
+        )
+    except Exception:
+        print(
+            page.locator("body").inner_text(),
+            page.locator("#info").text_content(),
+            page.locator("video").evaluate(
+                "v=>[v.currentTime,v.readyState,v.error?.message,v.buffered.length]"
+            ),
+        )
+        raise
+
+
+def test_party(party):
+    join, app = party
+    a, b = join(), join()
+    a.get_by_text("Direct", exact=True).click()
+    for page in (a, b):
+        playing(page, 1)
+    a.select_option("#subs", "0")
+    a.wait_for_function(
+        """()=>{const c=document.querySelector('canvas');return c&&c.getContext('2d')?.getImageData(0,0,c.width,c.height).data.some(x=>x)}""",
+        timeout=7000,
+    )
+    a.select_option("#subs", "-1")
+    b.click("#play")
+    for page in (a, b):
+        page.wait_for_function("document.querySelector('video').paused")
+    a.locator("#seek").evaluate("s=>{s.value=9;s.dispatchEvent(new Event('change'))}")
+    b.wait_for_function("Math.abs(document.querySelector('video').currentTime-9)<0.2")
+    a.click("#play")
+    c = join()
+    playing(c, 9.2)
+    time.sleep(0.6)
+    assert abs(position(a) - position(c)) < 0.4
+    b.select_option("#speed", "1.25")
+    a.wait_for_function("document.querySelector('#speed').value==='1.25'")
+    c.evaluate("window.socket.close()")
+    c.wait_for_function(
+        "document.querySelector('#connection').textContent.includes('Offline')"
+    )
+    c.wait_for_selector(".online")
+    c.evaluate("document.querySelector('video').currentTime=1")
+    c.wait_for_function("document.querySelector('video').currentTime>9")
+    b.click("#back")
+    b.get_by_text("Remux", exact=True).click()
+    for page in (a, b, c):
+        page.wait_for_function("document.querySelector('#title').textContent==='Remux'")
+        playing(page, 1)
+        assert "Video remux" in page.locator("#info").text_content()
+    b.select_option("#audio", "1")
+    b.select_option("#subs", "0")
+    b.wait_for_function("document.querySelector('track')?.readyState===2")
+    assert a.input_value("#audio") == "0" and a.input_value("#subs") == "-1"
+    playing(b, 5)
+    assert {k[2] for k in app.state.manager.cache if k[1] == "audio"} == {0, 1}
+    for page in (a, b):
+        assert page.locator("video").evaluate("v=>v.webkitAudioDecodedByteCount>0")
+    a.click("#back")
+    a.get_by_text("Transcode", exact=True).click()
+    b.wait_for_function("document.querySelector('#title').textContent==='Transcode'")
+    playing(b, 1)
+    a.locator("#seek").evaluate("s=>{s.value=13;s.dispatchEvent(new Event('change'))}")
+    playing(c, 14)
+    playing(b, 14)
+    assert abs(position(c) - position(b)) < 0.5
+    assert app.state.manager.failed
