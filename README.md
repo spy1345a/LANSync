@@ -259,11 +259,12 @@ git tag "v$version"
 git push --atomic origin main "refs/tags/v$version"
 ```
 
-The **Test** workflow runs on pushes to `main` and new version tags. For a
-tag, both Python 3.11 and 3.13 must pass before **Publish to PyPI** starts.
-It checks that the tagged commit is on `main`, builds and checks the wheel
-and sdist, then uploads both to PyPI. Only the upload job uses the token.
-Ordinary branch pushes never publish.
+Push `main` and the tag together as shown above. GitHub creates two runs,
+but the branch run detects the tag and skips the duplicate tests. The tag
+run tests Python 3.11 and 3.13 one at a time. Both must pass before
+**Publish to PyPI** checks the commit is on `main`, builds the distributions,
+and verifies the installed CLI version matches the tag. Only the upload job
+uses the token. Untagged pushes to `main` run tests without publishing.
 
 </details>
 

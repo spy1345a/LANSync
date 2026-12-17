@@ -48,7 +48,9 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/installed"
           "$RUNNER_TEMP/installed/bin/pip" install dist/*.whl
-          "$RUNNER_TEMP/installed/bin/lansync" --version
+          version=$("$RUNNER_TEMP/installed/bin/lansync" --version)
+          echo "$version"
+          test "$version" = "LANSync ${GITHUB_REF_NAME#v}"
       - uses: actions/upload-artifact@v4
         with:
           name: distributions
