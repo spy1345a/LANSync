@@ -278,3 +278,9 @@ Use either `--dir` or `--file`, never both. Paths can be relative or absolute.
 | `--list-hwaccel` | — | Test hardware decoding and encoding, print the results, and exit. |
 | `--version` | — | Print the installed LANSync version and exit. |
 | `-h`, `--help` | — | Show usage instructions and all available options, then exit. |
+
+## AI disclosure
+
+LANSync was built entirely with AI. The code and documentation may contain
+errors, and automated tests may miss security issues. Use LANSync only on
+trusted networks and share only files you want others on that network to see.
