@@ -148,8 +148,11 @@ The wheel includes all frontend assets and notices; see `THIRD_PARTY_LICENSES`.
 LANSync is licensed under the [BSD 3-Clause License](LICENSE). Bundled
 third-party assets retain their respective licenses.
 
-CI tests the wheel and sdist. Before releasing, verify PyPI ownership or
-availability of **lansync-video**, configure a PyPI Trusted Publisher for
-`publish.yml` and a protected `pypi` environment with required reviewers.
-After CI passes, dispatch the release workflow manually on a matching
-`v<version>` tag and type the tag to approve. Pushes do not publish.
+Before releasing, verify PyPI ownership or availability of **lansync-video**.
+In GitHub **Settings → Environments → pypi**, add an environment secret
+named `PYPI_API_TOKEN` containing the full PyPI API token (including `pypi-`).
+Configure required reviewers for that environment where available.
+Dispatch `publish.yml` manually on a matching `v<version>` tag and type the
+tag to approve. The workflow runs CI, builds and checks the release wheel
+and sdist, then publishes those artifacts using the token. Only the publish
+job receives the token. Pushes do not publish.
