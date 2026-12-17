@@ -161,12 +161,13 @@ class Library:
         self.root = Path(root).resolve()
         self.single = self.root.is_file()
         self.items = {}
+        self.pending = set()
         self.workers = asyncio.Semaphore(3)
         self.images = asyncio.Semaphore(1)
         self.thumbs = OrderedDict()
-        self.scan()
+        self.replace(self.discover())
 
-    def scan(self):
+    def discover(self):
         items = {}
         folder = self.root.parent if self.single else self.root
         for directory, _, files in os.walk(folder, followlinks=False):
@@ -204,7 +205,7 @@ class Library:
                 items[key] = self.items.get(key) or Media(p, sides, sig)
             if self.single:
                 break
-        self.items = dict(
+        return dict(
             sorted(
                 items.items(),
                 key=lambda t: [
@@ -213,6 +214,17 @@ class Library:
                 ],
             )
         )
+
+    def replace(self, items, *, automatic=False):
+        if automatic:
+            # New files must have the same signature on two consecutive scans.
+            pending = items.keys() - self.items.keys() - self.pending
+            for key in pending:
+                del items[key]
+            self.pending = pending
+        else:
+            self.pending.clear()
+        self.items = items
 
     def get(self, key):
         m = self.items.get(key)

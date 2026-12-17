@@ -87,8 +87,12 @@ lansync --file "./Episode 1.mkv"
 lansync --host 127.0.0.1 --hwaccel cpu --max-transcodes 1
 ```
 
-Use **Library** to browse while the video keeps playing. **Refresh** rescans
-the folder for new or changed files. Previous and next follow natural filename
+Use **Library** to browse while the video keeps playing. Drop a video into
+the shared folder or a subfolder and it appears for everyone after a few
+seconds, without restarting LANSync or interrupting playback. LANSync checks
+every two seconds and waits for new files to stay unchanged across two scans.
+**Refresh** rescans immediately. `--file` still shares only the selected file.
+Previous and next follow natural filename
 order, so `Episode 2` comes before `Episode 10`.
 
 ### Shared and personal controls

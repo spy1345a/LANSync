@@ -1,4 +1,4 @@
-import { connect, send } from "./sync.js";
+import { connect, send, state } from "./sync.js";
 import { load, update } from "./player.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -13,6 +13,8 @@ export async function json(url) {
 }
 export let items = [];
 let active,
+  libraryRevision,
+  scanning,
   generation = 0;
 function show(player) {
   $("player").hidden = $("back").hidden = !player;
@@ -33,8 +35,12 @@ function draw() {
 }
 async function scan(refresh = false) {
   const token = ++generation;
-  items = await json("/api/library?rescan=" + refresh);
+  const listing = await json("/api/library?rescan=" + refresh);
+  if (token !== generation) return;
+  const existing = new Map(items.map((m) => [m.id, m]));
+  items = listing.map((m) => existing.get(m.id) || m);
   for (const m of items) {
+    if (m.card && !m.card.disabled) continue;
     const card = (m.card = document.createElement("button"));
     const img = document.createElement("img");
     img.alt = "Preview unavailable";
@@ -64,6 +70,7 @@ async function scan(refresh = false) {
   async function worker() {
     while (i < items.length && token === generation) {
       const m = items[i++];
+      if (m.duration) continue;
       try {
         Object.assign(m, await json("/api/info/" + m.id));
         m.card.lastChild.textContent = `${time(m.duration)} · ${m.width}×${m.height} · ${m.format.toUpperCase()} · ${(m.size / 1048576).toFixed(1)} MB · ${m.audio.length} audio · ${m.subtitles.length} subs`;
@@ -84,16 +91,22 @@ $("search").oninput = $("sort").onchange = draw;
 export function report(e) {
   $("error").textContent = e.message || String(e);
 }
-async function receive(state) {
+async function receive(reconnected) {
+  if (reconnected || libraryRevision !== state.libraryRevision) {
+    libraryRevision = state.libraryRevision;
+    scanning = scan().catch((e) => {
+      libraryRevision = undefined;
+      report(e);
+    });
+  }
+  await scanning;
   if (state.media && active !== state.media) {
+    if (!items.some((m) => m.id === state.media)) return;
     active = state.media;
-    if (!items.some((m) => m.id === active)) await scan();
     for (const m of items) m.card.classList.toggle("active", m.id === active);
     show(true);
     await load(active);
   }
   update();
 }
-scan()
-  .then(() => connect((s) => receive(s).catch(report)))
-  .catch(report);
+connect((first) => receive(first).catch(report));

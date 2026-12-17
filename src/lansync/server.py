@@ -21,13 +21,16 @@ STATIC = Path(__file__).parent / "static"
 def create_app(root, hw=None, limit=2):
     @asynccontextmanager
     async def lifespan(app):
-        task = asyncio.create_task(session.tick())
+        tasks = [asyncio.create_task(session.tick())]
+        if not lib.single:
+            tasks.append(asyncio.create_task(watch()))
         try:
             yield
         finally:
-            task.cancel()
+            for task in tasks:
+                task.cancel()
             await manager.close()
-            await asyncio.gather(task, return_exceptions=True)
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=STATIC))
@@ -39,6 +42,23 @@ def create_app(root, hw=None, limit=2):
     app.websocket("/ws")(session.socket)
     refresh = asyncio.Lock()
 
+    async def refresh_library(*, automatic=False):
+        async with refresh:
+            items = await asyncio.to_thread(lib.discover)
+            previous = lib.items.keys()
+            lib.replace(items, automatic=automatic)
+            if previous != lib.items.keys():
+                session.library_revision += 1
+                session.broadcast()
+
+    async def watch():
+        while True:
+            await asyncio.sleep(2)
+            try:
+                await refresh_library(automatic=True)
+            except OSError:
+                logging.getLogger(__name__).exception("Could not scan media folder")
+
     @app.exception_handler(MediaError)
     async def failure(request, exc):
         logging.getLogger(__name__).warning("Processing failed: %s", exc)
@@ -47,8 +67,7 @@ def create_app(root, hw=None, limit=2):
     @app.get("/api/library")
     async def listing(rescan: bool = False):
         if rescan:
-            async with refresh:
-                await asyncio.to_thread(lib.scan)
+            await refresh_library()
         return lib.listing()
 
     @app.get("/api/info/{key}")

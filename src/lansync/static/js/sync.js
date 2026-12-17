@@ -50,12 +50,13 @@ export function connect(receive) {
       if (samples.length > 8) samples.shift();
       [rtt, offset] = samples.reduce((a, b) => (a[0] < b[0] ? a : b));
     } else if (s.revision > revision) {
+      const first = revision === -1;
       revision = s.revision;
       if (!samples.length) offset = s.at - heard;
       state = s;
       label.textContent = `Online · ${s.viewers} viewer${s.viewers === 1 ? "" : "s"}`;
       label.className = "online";
-      receive(s);
+      receive(first);
     }
   };
   socket.onclose = () => {

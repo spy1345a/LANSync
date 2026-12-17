@@ -100,6 +100,29 @@ def setting(page, selector, value):
     page.wait_for_selector("#settings", state="hidden")
 
 
+def test_hot_add(party, tmp_path):
+    join, _ = party
+    a, b = join(), join()
+    a.get_by_text("Direct", exact=True).click()
+    for page in (a, b):
+        playing(page, 0.5)
+    b.click("#back")
+    b.fill("#search", "Incoming")
+    folder = tmp_path / "New"
+    folder.mkdir()
+    (folder / "Incoming.mp4").write_bytes((tmp_path / "Direct.mp4").read_bytes())
+    card = b.get_by_text("Incoming", exact=True)
+    card.wait_for(timeout=8000)
+    assert b.input_value("#search") == "Incoming"
+    assert a.locator("#title").inner_text() == "Direct"
+    assert position(a) > 2
+    a.get_by_text("Incoming", exact=True).wait_for(state="attached", timeout=3000)
+    card.click()
+    for page in (a, b):
+        page.locator("#title", has_text="Incoming").wait_for()
+        playing(page, 0.5)
+
+
 def test_party(party):
     join, app = party
     a, b = join(), join()

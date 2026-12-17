@@ -17,6 +17,7 @@ class Session:
         self.speed = 1
         self.playing = False
         self.rev = self.counter = 0
+        self.library_revision = 0
         self.clients = {}
         self.stalls = {}
         self.cooldown = {}
@@ -38,6 +39,7 @@ class Session:
             "speed": self.speed,
             "at": now,
             "revision": self.rev,
+            "libraryRevision": self.library_revision,
             "viewers": len(self.clients),
             "buffering": list(self.stalls),
         }
