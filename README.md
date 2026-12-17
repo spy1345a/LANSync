@@ -149,10 +149,9 @@ LANSync is licensed under the [BSD 3-Clause License](LICENSE). Bundled
 third-party assets retain their respective licenses.
 
 Before releasing, verify PyPI ownership or availability of **lansync-video**.
-In GitHub **Settings → Environments → pypi**, add an environment secret
-named `PYPI_API_TOKEN` containing the full PyPI API token (including `pypi-`).
-For unattended releases, the `pypi` environment must allow version tags and
-have no required reviewers.
+In GitHub **Settings → Secrets and variables → Actions**, add a repository
+secret named `PYPI_API_TOKEN` containing the full PyPI API token (including
+`pypi-`). Publishing runs without a GitHub environment or manual approval.
 
 Only pushes to `main` run branch CI. To publish, tag a commit on `main`
 with `vMAJOR.MINOR.PATCH` matching the version in `pyproject.toml`:
