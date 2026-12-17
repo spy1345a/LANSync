@@ -259,10 +259,11 @@ git tag "v$version"
 git push --atomic origin main "refs/tags/v$version"
 ```
 
-A new version tag automatically runs tests, builds and checks the wheel and
-sdist, then publishes both to PyPI. Only the publish job receives the token.
-Tags on commits outside `main` stop at the branch check. Ordinary branch
-pushes never publish.
+The **Test** workflow runs on pushes to `main` and new version tags. For a
+tag, both Python 3.11 and 3.13 must pass before **Publish to PyPI** starts.
+It checks that the tagged commit is on `main`, builds and checks the wheel
+and sdist, then uploads both to PyPI. Only the upload job uses the token.
+Ordinary branch pushes never publish.
 
 </details>
 

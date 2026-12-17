@@ -1,12 +1,15 @@
-name: CI
+name: Test
+run-name: ${{ github.ref_type == 'tag' && format('Test and publish {0}', github.ref_name) || github.event.head_commit.message }}
 on:
   push:
     branches: [main]
-  workflow_call:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 permissions:
   contents: read
 jobs:
-  verify:
+  test:
+    name: Test (Python ${{ matrix.python }})
+    if: github.ref_type == 'branch' || github.event.created
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -31,3 +34,11 @@ jobs:
           installed/bin/lansync --version
           installed/bin/python -m lansync --hwaccel cpu --list-hwaccel
           installed/bin/python -c "from lansync.server import STATIC; assert (STATIC/'vendor/subtitles-octopus-worker.wasm').is_file() and (STATIC/'vendor/hls.min.js').is_file()"
+
+  publish:
+    name: Publish
+    needs: test
+    if: github.ref_type == 'tag' && github.event.created
+    uses: ./.github/workflows/publish.yml
+    secrets:
+      PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
