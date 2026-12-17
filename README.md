@@ -151,8 +151,19 @@ third-party assets retain their respective licenses.
 Before releasing, verify PyPI ownership or availability of **lansync-video**.
 In GitHub **Settings → Environments → pypi**, add an environment secret
 named `PYPI_API_TOKEN` containing the full PyPI API token (including `pypi-`).
-Configure required reviewers for that environment where available.
-Dispatch `publish.yml` manually on a matching `v<version>` tag and type the
-tag to approve. The workflow runs CI, builds and checks the release wheel
-and sdist, then publishes those artifacts using the token. Only the publish
-job receives the token. Pushes do not publish.
+For unattended releases, the `pypi` environment must allow version tags and
+have no required reviewers.
+
+Only pushes to `main` run branch CI. To publish, tag a commit on `main`
+with `vMAJOR.MINOR.PATCH` matching the version in `pyproject.toml`:
+
+```sh
+git switch main
+git tag v0.1.0
+git push --atomic origin main refs/tags/v0.1.0
+```
+
+A new version tag automatically runs tests, builds and checks the wheel and
+sdist, then publishes both to PyPI. Only the publish job receives the token.
+Tags on commits outside `main` stop at the branch check. Ordinary branch
+pushes never publish.
