@@ -52,48 +52,140 @@ function fullscreen() {
     $("screen").requestFullscreen().catch(report);
   else v.webkitEnterFullscreen?.();
 }
+function icon(id, active, label, key) {
+  const button = $(id);
+  if (button.classList.contains("active") === active) return;
+  button.classList.toggle("active", active);
+  button.setAttribute("aria-label", label);
+  button.title = `${label} (${key})`;
+}
+function progress(slider) {
+  slider.style.setProperty(
+    "--progress",
+    `${(100 * slider.value) / slider.max}%`,
+  );
+}
+let idleTimer,
+  lastCaption = 1;
+function reveal() {
+  const screen = $("screen");
+  screen.classList.remove("idle");
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!v.paused && $("settings").hidden && !screen.querySelector(":active"))
+      screen.classList.add("idle");
+  }, 3000);
+}
+function settings(open) {
+  $("settings").hidden = !open;
+  $("gear").setAttribute("aria-expanded", open);
+  reveal();
+}
 function bind() {
+  const screen = $("screen"),
+    slider = $("seek");
+  screen.onpointermove = screen.onpointerup = screen.onfocusin = reveal;
+  v.onplay = v.onpause = reveal;
+  $("gear").onclick = () => settings($("settings").hidden);
+  document.addEventListener("pointerdown", (e) => {
+    if (!$("settings").hidden && !e.target.closest("#settings,#gear,video"))
+      settings(false);
+  });
   $("join").onclick = play;
-  $("play").onclick = v.onclick = toggle;
-  $("seek").onchange = (e) => seek(+e.target.value);
+  $("play").onclick = toggle;
+  let clickTimer, waking;
+  v.onpointerdown = (e) => {
+    waking = e.pointerType !== "mouse" && screen.classList.contains("idle");
+  };
+  v.onclick = (e) => {
+    if (!$("settings").hidden) return settings(false);
+    if (waking) return reveal();
+    clearTimeout(clickTimer);
+    if (e.detail === 2) fullscreen();
+    else clickTimer = setTimeout(toggle, 260);
+  };
+  slider.onchange = () => seek(+slider.value);
+  slider.oninput = () => {
+    progress(slider);
+    $("elapsed").textContent = time(+slider.value);
+  };
+  slider.onpointermove = (e) => {
+    const rect = slider.getBoundingClientRect();
+    const fraction = Math.max(
+      0,
+      Math.min(1, (e.clientX - rect.left) / rect.width),
+    );
+    const preview = $("preview");
+    preview.hidden = false;
+    preview.textContent = time(fraction * slider.max);
+    preview.style.left = `clamp(44px, ${fraction * 100}%, 100% - 44px)`;
+  };
+  slider.onpointerleave = () => ($("preview").hidden = true);
   $("speed").onchange = (e) => send("speed", +e.target.value);
   $("prev").onclick = () => step(-1);
   $("next").onclick = () => step(1);
-  $("mute").onclick = () => (v.muted = !v.muted);
+  $("mute").onclick = () => {
+    if (!v.volume) volume(0.5);
+    else v.muted = !v.muted;
+  };
   $("volume").oninput = (e) => volume(+e.target.value);
   v.onvolumechange = () => {
-    $("volume").value = v.volume;
-    $("mute").textContent = v.muted ? "Unmute" : "Mute";
+    const silent = v.muted || !v.volume;
+    $("volume").value = silent ? 0 : v.volume;
+    progress($("volume"));
+    icon("mute", silent, silent ? "Unmute" : "Mute", "M");
   };
+  v.onvolumechange();
+  $("captions").onclick = () => {
+    const s = $("subs");
+    s.selectedIndex = s.selectedIndex ? 0 : lastCaption;
+    s.dispatchEvent(new Event("change"));
+  };
+  $("subs").addEventListener("change", () => {
+    const selected = $("subs").selectedIndex;
+    if (selected > 0) lastCaption = selected;
+    $("captions").setAttribute("aria-pressed", selected > 0);
+  });
   $("full").onclick = fullscreen;
+  document.addEventListener("fullscreenchange", () => {
+    const full = !!document.fullscreenElement;
+    icon("full", full, full ? "Exit fullscreen" : "Fullscreen", "F");
+    reveal();
+  });
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("settings").hidden) {
+      settings(false);
+      $("gear").focus();
+      return;
+    }
     if (
       $("player").hidden ||
-      e.target.matches("input,select,textarea,[contenteditable]") ||
+      e.target.matches(
+        "input:not([type=range]),select,textarea,[contenteditable]",
+      ) ||
       e.altKey ||
       e.ctrlKey ||
       e.metaKey
     )
       return;
     if (e.key === " " && e.target.matches("button,summary")) return;
+    if (e.target.matches("input") && e.key.startsWith("Arrow")) return;
     const fn = {
       " ": toggle,
+      k: toggle,
+      j: () => seek(target() - 10),
+      l: () => seek(target() + 10),
       arrowleft: () => seek(target() - 5),
       arrowright: () => seek(target() + 5),
       arrowup: () => volume(v.volume + 0.05),
       arrowdown: () => volume(v.volume - 0.05),
       f: fullscreen,
       m: () => $("mute").click(),
-      c: () => {
-        const s = $("subs");
-        if (s.options.length > 1) {
-          s.selectedIndex = s.selectedIndex ? 0 : 1;
-          s.onchange();
-        }
-      },
+      c: () => $("captions").click(),
     }[e.key.toLowerCase()];
     if (fn) {
       e.preventDefault();
+      reveal();
       fn();
     }
   });
@@ -112,6 +204,10 @@ export async function load(id) {
   $("seek").max = item.duration;
   $("total").textContent = time(item.duration);
   configure(media, () => start().catch(report));
+  settings(false);
+  lastCaption = 1;
+  $("captions").disabled = !media.subtitles.length;
+  $("captions").setAttribute("aria-pressed", false);
   await start();
 }
 let hls,
@@ -193,9 +289,19 @@ export function update() {
   if (!media || loading || media.id !== state.media) return;
   const t = Math.min(media.duration, target()),
     drift = t - v.currentTime;
-  $("elapsed").textContent = time(v.currentTime);
-  if (!$("seek").matches(":active")) $("seek").value = v.currentTime;
-  $("play").textContent = state.playing ? "Pause" : "Play";
+  const slider = $("seek");
+  if (!slider.matches(":active")) {
+    $("elapsed").textContent = time(v.currentTime);
+    slider.value = v.currentTime;
+    progress(slider);
+  }
+  let buffered = 0;
+  const ranges = v.buffered;
+  for (let i = 0; i < ranges.length; i++)
+    if (ranges.start(i) <= v.currentTime && ranges.end(i) >= v.currentTime)
+      buffered = ranges.end(i);
+  slider.style.setProperty("--buffer", `${(100 * buffered) / media.duration}%`);
+  icon("play", state.playing, state.playing ? "Pause" : "Play", "K");
   $("speed").value = state.speed;
   const stall = state.buffering.length > 0;
   const running = state.playing && !stall;
@@ -225,6 +331,10 @@ export function update() {
     if (waiting || state.buffering.includes(who)) send("ready");
     waiting = 0;
   }
+  $("status").classList.toggle(
+    "synced",
+    !stall && !waiting && !blocked && Math.abs(drift) < 0.25,
+  );
   $("status").textContent = stall
     ? "Buffering · viewer " + state.buffering.join(", ")
     : waiting

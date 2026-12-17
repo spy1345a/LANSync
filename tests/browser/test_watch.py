@@ -92,18 +92,28 @@ def playing(page, after):
         raise
 
 
+def setting(page, selector, value):
+    page.hover("video")
+    page.click("#gear")
+    page.select_option(selector, value)
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#settings", state="hidden")
+
+
 def test_party(party):
     join, app = party
     a, b = join(), join()
     a.get_by_text("Direct", exact=True).click()
     for page in (a, b):
         playing(page, 1)
-    a.select_option("#subs", "0")
+    setting(a, "#subs", "0")
     a.wait_for_function(
         """()=>{const c=document.querySelector('canvas');return c&&c.getContext('2d')?.getImageData(0,0,c.width,c.height).data.some(x=>x)}""",
         timeout=7000,
     )
-    a.select_option("#subs", "-1")
+    a.click("#captions")
+    assert a.input_value("#subs") == "-1"
+    b.hover("video")
     b.click("#play")
     for page in (a, b):
         page.wait_for_function("document.querySelector('video').paused")
@@ -114,7 +124,7 @@ def test_party(party):
     playing(c, 9.2)
     time.sleep(0.6)
     assert abs(position(a) - position(c)) < 0.4
-    b.select_option("#speed", "1.25")
+    setting(b, "#speed", "1.25")
     a.wait_for_function("document.querySelector('#speed').value==='1.25'")
     c.evaluate("window.socket.close()")
     c.wait_for_function(
@@ -129,8 +139,8 @@ def test_party(party):
         page.wait_for_function("document.querySelector('#title').textContent==='Remux'")
         playing(page, 1)
         assert "Video remux" in page.locator("#info").text_content()
-    b.select_option("#audio", "1")
-    b.select_option("#subs", "0")
+    setting(b, "#audio", "1")
+    setting(b, "#subs", "0")
     b.wait_for_function("document.querySelector('track')?.readyState===2")
     assert a.input_value("#audio") == "0" and a.input_value("#subs") == "-1"
     playing(b, 5)

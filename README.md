@@ -102,11 +102,16 @@ order, so `Episode 2` comes before `Episode 10`.
 Late arrivals join at the current position. If a viewer starts buffering,
 LANSync can briefly pause the group and resume when everyone is ready.
 
+Move the pointer or tap the video to reveal the controls. Double-click the
+video for fullscreen. Use **Settings** (gear) to change playback speed,
+choose audio and subtitle tracks, or adjust subtitle timing and appearance.
+
 ### Keyboard shortcuts
 
 | Key | Action | Applies to |
 |---|---|---|
-| <kbd>Space</kbd> | Play or pause | Everyone |
+| <kbd>Space</kbd> / <kbd>K</kbd> | Play or pause | Everyone |
+| <kbd>J</kbd> / <kbd>L</kbd> | Seek backward or forward 10 seconds | Everyone |
 | <kbd>←</kbd> / <kbd>→</kbd> | Seek backward or forward 5 seconds | Everyone |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Raise or lower volume | You |
 | <kbd>M</kbd> | Mute or unmute | You |

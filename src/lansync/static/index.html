@@ -36,75 +36,153 @@
         <div id="grid">Scanning…</div>
       </section>
       <section id="player" hidden>
-        <h1 id="title"></h1>
         <div id="screen">
           <div id="stage">
             <video playsinline preload="auto"></video
             ><button id="join" hidden>Join Playback</button>
           </div>
-          <div class="row">
-            <span id="elapsed">0:00</span
-            ><input
-              aria-label="Seek"
-              id="seek"
-              type="range"
-              step=".01"
-              value="0"
-            /><span id="total"></span>
+          <div id="controls">
+            <div id="timeline">
+              <output id="preview" hidden></output>
+              <input
+                aria-label="Seek"
+                id="seek"
+                type="range"
+                step=".01"
+                value="0"
+              />
+            </div>
+            <div id="toolbar">
+              <button
+                id="prev"
+                aria-label="Previous video"
+                title="Previous video"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M5 5h3v14H5zm14 0L9 12l10 7z" />
+                </svg>
+              </button>
+              <button id="play" aria-label="Play" title="Play (K)">
+                <svg viewBox="0 0 24 24">
+                  <path class="off" d="M6 3v18l14-9z" />
+                  <path class="on" d="M5 4h5v16H5zm9 0h5v16h-5z" />
+                </svg>
+              </button>
+              <button id="next" aria-label="Next video" title="Next video">
+                <svg viewBox="0 0 24 24">
+                  <path d="M19 5h-3v14h3zM5 5l10 7-10 7z" />
+                </svg>
+              </button>
+              <button id="mute" aria-label="Mute" title="Mute (M)">
+                <svg viewBox="0 0 24 24">
+                  <path d="M2 9h4l6-5v16l-6-5H2z" />
+                  <g fill="none" stroke="currentColor" stroke-width="2">
+                    <path class="off" d="M15 8q4 4 0 8m3-11q7 7 0 14" />
+                    <path class="on" d="M15 9l6 6m0-6-6 6" />
+                  </g>
+                </svg>
+              </button>
+              <input
+                id="volume"
+                type="range"
+                aria-label="Volume"
+                min="0"
+                max="1"
+                step=".01"
+                value="1"
+              />
+              <span id="clock"
+                ><span id="elapsed">00:00</span> / <span id="total"></span
+              ></span>
+              <button
+                id="captions"
+                aria-label="Subtitles"
+                aria-pressed="false"
+                title="Subtitles (C)"
+              >
+                <svg viewBox="0 0 24 24">
+                  <path
+                    fill-rule="evenodd"
+                    d="M2 4h20v16H2zM5 8v8h6v-3H9v1H7v-4h2v1h2V8zm8 0v8h6v-3h-2v1h-2v-4h2v1h2V8z"
+                  />
+                </svg>
+              </button>
+              <button
+                id="gear"
+                aria-label="Settings"
+                title="Settings"
+                aria-expanded="false"
+                aria-controls="settings"
+              >
+                <svg viewBox="0 0 24 24">
+                  <g stroke="currentColor" stroke-width="3.5">
+                    <circle cx="12" cy="12" r="6" fill="none" />
+                    <path
+                      d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"
+                    />
+                  </g>
+                </svg>
+              </button>
+              <button id="full" aria-label="Fullscreen" title="Fullscreen (F)">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                >
+                  <path class="off" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" />
+                  <path class="on" d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3" />
+                </svg>
+              </button>
+            </div>
           </div>
-          <div class="row">
-            <button id="prev">Previous</button><button id="play">Play</button
-            ><button id="next">Next</button> <button id="mute">Mute</button
-            ><input
-              id="volume"
-              type="range"
-              aria-label="Volume"
-              min="0"
-              max="1"
-              step=".01"
-              value="1"
-            />
-            <select id="speed" aria-label="Playback speed">
-              <option>0.5</option>
-              <option>0.75</option>
-              <option selected value="1">1×</option>
-              <option>1.25</option>
-              <option>1.5</option>
-              <option>2</option>
-            </select>
-            <button id="full">Fullscreen</button
-            ><span role="status" id="status"></span>
+          <div id="settings" hidden>
+            <label
+              >Speed (everyone)
+              <select id="speed">
+                <option value="0.5">0.5×</option>
+                <option value="0.75">0.75×</option>
+                <option selected value="1">1×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select></label
+            >
+            <label
+              >Audio
+              <select id="audio"></select
+            ></label>
+            <label
+              >Subtitles
+              <select id="subs"></select
+            ></label>
+            <label
+              >Delay (s)
+              <input
+                type="number"
+                id="delay"
+                value="0"
+                step=".1"
+                min="-60"
+                max="60"
+            /></label>
+            <label
+              >Size
+              <select id="size">
+                <option>80%</option>
+                <option selected>100%</option>
+                <option>125%</option>
+                <option>150%</option>
+              </select></label
+            >
+            <label
+              >Text <input type="color" id="color" value="#ffffff"
+            /></label>
           </div>
+          <span role="status" id="status"></span>
         </div>
         <div class="row">
-          <label
-            >Audio
-            <select id="audio"></select
-          ></label>
-          <label
-            >Subtitles
-            <select id="subs"></select
-          ></label>
-          <label
-            >Delay (s)
-            <input
-              type="number"
-              id="delay"
-              value="0"
-              step=".1"
-              min="-60"
-              max="60"
-          /></label>
-          <label
-            >Size
-            <select id="size">
-              <option>80%</option>
-              <option selected>100%</option>
-              <option>125%</option>
-              <option>150%</option>
-            </select></label
-          >
-          <label>Text <input type="color" id="color" value="#ffffff" /></label>
+          <h1 id="title"></h1>
         </div>
         <details id="details">
           <summary>Stream information</summary>

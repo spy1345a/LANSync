@@ -110,23 +110,36 @@ small {
   overflow-wrap: anywhere;
 }
 small,
-#status,
 pre {
   color: var(--text-secondary);
 }
-#search,
-#seek {
+#search {
   flex: 1;
   min-width: 110px;
 }
-#stage {
+#player {
+  max-width: 1320px;
+  margin: auto;
+}
+#screen {
   position: relative;
   background: black;
+  overflow: hidden;
+  border-radius: 14px;
+  isolation: isolate;
+  --red: #ff304e;
+}
+#stage {
+  position: relative;
+  z-index: 0;
+  height: min(75dvh, 51.75vw, 742px);
 }
 video {
   width: 100%;
-  height: min(65vh, 56vw);
+  height: 100%;
   display: block;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 #join {
   position: absolute;
@@ -136,22 +149,235 @@ video {
   z-index: 5;
 }
 #screen:fullscreen {
-  background: black;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
+  border-radius: 0;
 }
 #screen:fullscreen #stage {
-  flex: 1;
-  min-height: 45%;
-}
-#screen:fullscreen video {
-  position: absolute;
   height: 100%;
 }
+#controls,
+#status {
+  position: absolute;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+#status {
+  left: 14px;
+  top: 14px;
+  font-size: 13px;
+  padding: 5px 11px;
+  border-radius: 20px;
+  background: #101010bf;
+}
+#status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 7px 1px 0;
+  background: var(--warning);
+  border-radius: 50%;
+}
+#status.synced::before {
+  background: var(--success);
+}
+#controls {
+  inset: auto 0 0;
+  padding: 48px 16px 8px;
+  background: linear-gradient(transparent, #000b 72%, #000d);
+  color: white;
+}
+#screen.idle:not(:has(:focus-visible)) :is(#controls, #status.synced) {
+  opacity: 0;
+}
+#screen.idle:not(:has(:focus-visible)) :is(#toolbar, #timeline) {
+  pointer-events: none;
+}
+#screen.idle:not(:has(:focus-visible)) video {
+  cursor: none;
+}
+#timeline,
+#toolbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+}
+#toolbar button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+}
+#toolbar button:hover:not(:disabled),
+#gear[aria-expanded="true"] {
+  background: #ffffff30;
+}
+#toolbar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#toolbar svg {
+  display: block;
+  width: 100%;
+}
+#toolbar svg:not([fill]) {
+  fill: currentColor;
+}
+#toolbar button.active .off,
+#toolbar button:not(.active) .on {
+  display: none;
+}
+#captions[aria-pressed="true"] svg {
+  box-shadow: 0 3px var(--red);
+}
+#clock,
+#preview {
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#clock {
+  margin: 0 auto 0 12px;
+}
+#preview {
+  position: absolute;
+  bottom: 100%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  background: #111e;
+  border-radius: 6px;
+}
+#controls input[type="range"] {
+  appearance: none;
+  height: 24px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(
+      to right,
+      var(--played) 0 var(--progress, 0%),
+      #ffffff99 0 var(--buffer, 0%),
+      #ffffff4d 0
+    )
+    center / 100% 4px no-repeat;
+}
+#seek {
+  width: 100%;
+  --played: var(--red);
+}
+#controls #seek:hover {
+  background-size: 100% 6px;
+}
 #volume {
-  width: 100px;
+  width: 84px;
+  --played: white;
+}
+#controls input::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--played);
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+#controls input::-moz-range-thumb {
+  background: var(--played);
+  border: none;
+}
+#settings {
+  position: absolute;
+  right: 12px;
+  bottom: 78px;
+  width: min(350px, 94%);
+  padding: 10px 16px;
+  max-height: calc(100% - 90px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 14px;
+  background: #191919f5;
+  box-shadow: 0 4px 24px #0007;
+  z-index: 1;
+}
+#settings label {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 14px;
+}
+#settings :is(input, select) {
+  width: 100%;
+  height: 36px;
+  padding: 4px 8px;
+  color: white;
+  background: #333;
+}
+@media (max-width: 640px) {
+  main:has(#player:not([hidden])) {
+    width: 100%;
+  }
+  #player > .row,
+  #details {
+    margin: 0 4%;
+  }
+  #screen {
+    border-radius: 0;
+  }
+  #stage {
+    height: min(75dvh, 56.25vw);
+  }
+  #controls {
+    padding: 24px 6px 4px;
+  }
+  #toolbar button {
+    width: clamp(30px, 9vw, 42px);
+    height: 40px;
+    padding: 5px;
+  }
+  #volume {
+    display: none;
+  }
+  #clock {
+    font-size: 11px;
+    margin-left: 2px;
+  }
+  #settings {
+    bottom: 48px;
+    max-height: calc(100% - 54px);
+  }
+  #status {
+    top: 6px;
+    left: 6px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 430px) {
+  #toolbar {
+    justify-content: space-between;
+  }
+  #toolbar button {
+    width: 42px;
+    padding: 9px;
+  }
+  #clock {
+    position: absolute;
+    bottom: 64px;
+    left: 0;
+    padding: 3px 7px;
+    background: #000b;
+    border-radius: 6px;
+  }
+  #timeline:has(#preview:not([hidden])) + #toolbar #clock {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #controls,
+  #status {
+    transition: none;
+  }
 }
 label {
   max-width: 100%;
