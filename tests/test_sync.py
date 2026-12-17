@@ -49,15 +49,26 @@ def test_control(movie):
             a.receive_json()
             assert a.receive_json()["viewers"] == 2
             b.receive_json()
+
+            def broadcast():
+                state = b.receive_json()
+                assert a.receive_json() == state
+                return state
+
             a.send_json({"op": "select", "value": key})
-            assert b.receive_json()["playing"]
+            assert broadcast()["playing"]
             b.send_json({"op": "buffer", "media": key})
-            s = b.receive_json()
-            assert s["buffering"]
+            assert broadcast()["buffering"]
             b.send_json({"op": "ready", "media": key})
-            assert not b.receive_json()["buffering"]
+            assert not broadcast()["buffering"]
             a.send_json({"op": "seek", "value": 7, "media": key})
-            assert b.receive_json()["position"] >= 7
-            b.send_text("broken")
-            with pytest.raises(WebSocketDisconnect):
-                b.receive_json()
+            assert broadcast()["position"] >= 7
+
+            # Wait for both server close frames before TestClient cancels its tasks.
+            for client, invalid in ((b, "broken"), (a, "[]")):
+                client.send_text(invalid)
+                with pytest.raises(WebSocketDisconnect) as exc:
+                    client.receive_json()
+                assert exc.value.code == 1008
+                if client is b:
+                    assert a.receive_json()["viewers"] == 1
