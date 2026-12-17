@@ -1,15 +1,49 @@
 # LANSync
 
-LANSync serves a local directory to one shared watch party. The server serializes
-commands against a monotonic clock. Browsers choose direct playback or seekable
-HLS, with separate audio and video requests sharing a bounded segment cache.
-Hardware decoding and encoding are probed independently; a failed segment can
-be retried at the same timestamp with fewer hardware stages.
+[![PyPI](https://img.shields.io/pypi/v/lansync-video?label=PyPI)](https://pypi.org/project/lansync-video/)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB)](https://www.python.org/downloads/)
+[![CI](https://github.com/spy1345a/LANSync/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/spy1345a/LANSync/actions/workflows/ci.yml)
+[![License: BSD 3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](https://github.com/spy1345a/LANSync/blob/main/LICENSE)
 
-## Install
+**Watch local videos together in your browser.** Run one command in your video
+folder and share a link over Wi-Fi, Ethernet, or a private VPN. Everyone can
+pause, seek, or pick the next video. Each viewer chooses their own audio and
+subtitles.
 
-Use Python 3.11+ and an FFmpeg build with `ffprobe`, `libx264` and `aac` on
-`PATH`. No Node, database, account, or internet connection is needed to run it.
+[Quick start](#quick-start) · [Installation](#installation) · [Playback](#playback) · [Hardware acceleration](#hardware-acceleration) · [CLI options](#cli-options)
+
+## Quick start
+
+On the computer with the videos, install [Python 3.11+ and FFmpeg](#installation), then run:
+
+```sh
+pipx install lansync-video
+cd ~/Videos
+lansync
+```
+
+1. **Open the library.** Visit [localhost:8000](http://localhost:8000) on the server.
+2. **Invite viewers.** Share the LAN or VPN URL printed in the terminal. Other viewers only need a browser.
+3. **Pick a video.** Select a thumbnail to start playback for everyone. If the browser blocks autoplay, click **Join Playback**.
+
+Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal to stop the server.
+
+> [!IMPORTANT]
+> Use LANSync on a trusted private network. Anyone who can reach the server
+> can control playback and save the media they receive. There’s no login,
+> and HTTP is unencrypted. For remote viewing, use a private VPN such as
+> WireGuard or Tailscale.
+
+## Installation
+
+LANSync runs offline after installation. The dark-mode player, HLS.js, subtitle
+renderer, and fallback font ship with the package. No account, database,
+Node.js runtime, or external media service is required.
+
+### 1. Install the system dependencies
+
+Use Python 3.11 or later. Choose an FFmpeg build with `libx264` and `aac`,
+and make sure both `ffmpeg` and `ffprobe` are on your `PATH`.
 
 | Platform | System packages |
 |---|---|
@@ -17,63 +51,104 @@ Use Python 3.11+ and an FFmpeg build with `ffprobe`, `libx264` and `aac` on
 | Debian / Ubuntu | `sudo apt install python3 python3-venv pipx ffmpeg` |
 | Fedora | `sudo dnf install python3 pipx ffmpeg-free`; if H.264 is missing, enable RPM Fusion and use its full `ffmpeg` package |
 | macOS | `brew install python pipx ffmpeg` |
-| Windows | `winget install Python.Python.3.12` and `winget install Gyan.FFmpeg`; reopen the terminal |
+| Windows | `winget install Python.Python.3.12` and `winget install Gyan.FFmpeg`; reopen the terminal and use the pip command below |
 
-**Package name:** PyPI's `lansync` is an unrelated file-sharing tool. This
-project builds `lansync-video` and installs the `lansync` command. Before a
-release, install a built wheel (substitute its actual location) or use
-`python -m pip install .` inside a virtual environment in this source tree.
+### 2. Choose an installation method
+
+The [PyPI package](https://pypi.org/project/lansync-video/) is **`lansync-video`**.
+The command it installs is **`lansync`**. The package named `lansync` on PyPI
+belongs to a different project.
+
+| Method | Command |
+|---|---|
+| pipx · isolated CLI install | `pipx install lansync-video` |
+| pip · current Python environment | `python -m pip install lansync-video` |
+| uv · isolated CLI install | `uv tool install lansync-video` |
+| uvx · run without a permanent install | `uvx --from lansync-video lansync` |
+
+If your shell can’t find the command after a pipx install, run `pipx ensurepath`
+and reopen the terminal. With pip, you can also run `python -m lansync`.
+
+## Playback
+
+### Choose what to share
+
+By default, LANSync scans the current folder and its subfolders. It generates
+thumbnails and reads media metadata without changing the original files.
 
 ```sh
-pipx install ./dist/lansync_video-0.1.0-py3-none-any.whl
-# Alternatively, in a virtual environment:
-python -m pip install ./dist/lansync_video-0.1.0-py3-none-any.whl
-```
-
-After publication, use `pip install lansync-video`, `pipx install lansync-video`,
-`uv tool install lansync-video`, or `uvx --from lansync-video lansync`.
-
-## Watch
-
-```sh
-cd ~/Videos
-lansync
-# Other examples
+# Share a folder on a different port
 lansync --dir "./Family movies" --port 9000
-python -m lansync --file "./Episode 1.mkv"
+
+# Share just one video
+lansync --file "./Episode 1.mkv"
+
+# Test on this computer only, using the CPU
 lansync --host 127.0.0.1 --hwaccel cpu --max-transcodes 1
-lansync --list-hwaccel
-lansync --hwaccel vaapi --gpu-device /dev/dri/renderD128
-lansync --help
 ```
 
-Share the server address for the interface viewers can reach (Wi-Fi,
-Ethernet, WireGuard, Tailscale, etc.). Port 8000 is the default for HTTP and
-WebSockets. The list shows assigned addresses, not tested firewall routes.
-`--host` limits the listening interface. Use only on a trusted private
-network: there is **no login**, everyone can control playback and receive the
-media, and HTTP itself is unencrypted. Use a private VPN across networks.
-Stop with Ctrl+C. Media files are read only; viewers can save received data.
+Use **Library** to browse while the video keeps playing. **Refresh** rescans
+the folder for new or changed files. Previous and next follow natural filename
+order, so `Episode 2` comes before `Episode 10`.
 
-Choose a card to start for everyone. Some browsers require **Join Playback**
-before allowing sound. **Library** keeps the current movie running. **Refresh**
-rescans the server; refresh other open libraries to see newly added files.
-The playlist follows natural filename order. Space toggles playback, arrows
-seek five seconds or change local volume, F toggles fullscreen, M mutes,
-and C toggles subtitles. Speed and seeking are shared; audio, subtitles,
-volume and fullscreen are local.
+### Shared and personal controls
 
-Matching subtitle files such as `Film.en.srt`, `Film.ass` and `Film.vtt` are
-included alongside `Film.mkv`, also in single-file mode. SRT and other
-convertible text use WebVTT. ASS/SSA use the bundled libass worker with
-attached TTF/OTF fonts and a Latin fallback. Missing glyphs need a suitable
-attached font. Color is a WebVTT setting; ASS size scales the rendered canvas.
-PGS and DVD subtitles use per-viewer FFmpeg overlay, including `.sup` and
-paired `.idx`/`.sub` where the demuxer supports them. Bitmap timing and style
-are fixed. Sparse bitmap tracks or seeks into an active cue may miss that
-cue until the next subtitle packet. Unsupported conversions show an error.
+| Everyone shares | Each viewer controls |
+|---|---|
+| Current video, previous and next | Audio language and track |
+| Play, pause and seek position | Subtitle track, timing and appearance |
+| Playback speed | Volume, mute and fullscreen |
 
-## Acceleration and troubleshooting
+Late arrivals join at the current position. If a viewer starts buffering,
+LANSync can briefly pause the group and resume when everyone is ready.
+
+### Keyboard shortcuts
+
+| Key | Action | Applies to |
+|---|---|---|
+| <kbd>Space</kbd> | Play or pause | Everyone |
+| <kbd>←</kbd> / <kbd>→</kbd> | Seek backward or forward 5 seconds | Everyone |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Raise or lower volume | You |
+| <kbd>M</kbd> | Mute or unmute | You |
+| <kbd>F</kbd> | Toggle fullscreen | You |
+| <kbd>C</kbd> | Toggle subtitles | You |
+
+### Subtitles
+
+Select an embedded track in the player, or place matching subtitle files
+next to the video. This works with `--file` too.
+
+```text
+Videos/
+├── Film.mkv
+├── Film.en.srt
+├── Film.ja.ass
+└── Film.vtt
+```
+
+| Format | How it appears |
+|---|---|
+| SRT and WebVTT | Browser-rendered text with adjustable size, color, and timing. |
+| ASS and SSA | Bundled libass renderer preserves styles and uses attached TTF/OTF fonts. Size scales the rendered canvas. |
+| PGS and VobSub | FFmpeg overlays bitmaps for the viewer who selected them. Supports `.sup` and paired `.idx`/`.sub` where FFmpeg can read them. |
+
+The fallback font covers Latin text. Missing characters may require an
+attached font. Bitmap timing and styling are fixed, and seeking into a
+bitmap cue can leave it hidden until the next subtitle packet.
+
+## Hardware acceleration
+
+Leave `--hwaccel` on `auto` for normal use. LANSync prefers direct playback,
+then repackages compatible video without re-encoding it. If conversion is
+necessary, it tries verified GPU capabilities and falls back to the CPU.
+
+```sh
+# See which codecs the server can decode and encode
+lansync --list-hwaccel
+
+# Select a specific Linux render device
+lansync --hwaccel vaapi --gpu-device /dev/dri/renderD128
+```
 
 `auto` checks devices and runs short synthetic H.264, HEVC, VP9 and AV1
 tests, independently verifying encode and decode. `--list-hwaccel` shows
@@ -82,6 +157,9 @@ doesn't certify every resolution, profile, filter or session count. Open
 **Stream information** to see the browser decision and the most recent
 successful video pipeline. Direct playback and stream copy need no server
 video encoder. The browser controls its own hardware decoding.
+
+<details>
+<summary><strong>GPU setup by platform</strong></summary>
 
 * **Intel Linux:** use `intel-media-driver` (Debian: `intel-media-va-driver`)
   or the legacy i965 driver for older chips. Check `vainfo` and access to
@@ -99,13 +177,22 @@ video encoder. The browser controls its own hardware decoding.
   Explicit device routing is supported for VAAPI/QSV and NVIDIA; other
   backends use driver defaults. Non-Intel platforms require local validation.
 
-Check read/write access to the render device as your ordinary account
-(often the `render` group). `--hwaccel cpu` bypasses GPU probes. If playback
-is slow, try a compatible source or lower `--max-transcodes` (default 2).
-If startup fails, verify `ffmpeg -version`, `ffprobe -version`, paths, and
-whether another server owns the port. Network access rules are never changed.
+</details>
 
-## Streaming and limits
+<details>
+<summary><strong>Troubleshooting</strong></summary>
+
+| Problem | What to check |
+|---|---|
+| The server won’t start | Run `ffmpeg -version` and `ffprobe -version`. Check the media path and try `--port 9000` if the default port is busy. |
+| Other viewers can’t connect | Share the LAN or VPN address, not `localhost`. Check the route and firewall. LANSync lists interface addresses but doesn’t change network rules. |
+| The GPU isn’t detected | Run `lansync --list-hwaccel`. On Linux, check your account’s read/write access to the render device, often through the `render` group. |
+| Playback stutters | Open **Stream information** to check the active pipeline. Try `--max-transcodes 1` to reduce contention or `--hwaccel cpu` to isolate driver issues. |
+
+</details>
+
+<details>
+<summary><strong>How streaming, caching, and synchronization work</strong></summary>
 
 * Direct files use HTTP Range. Browser type tests and MediaCapabilities guide
   selection. HLS uses local HLS.js or native HLS. H.264/HEVC can be remuxed
@@ -132,7 +219,9 @@ whether another server owns the port. Network access rules are never changed.
   with a 10-second cooldown. Tab suspension, autoplay restrictions and
   unstable connections can increase drift. This is not frame-locked playback.
 
-## Development and release
+</details>
+
+## Development
 
 ```sh
 python -m pip install -e '.[test]' build
@@ -143,12 +232,14 @@ python -m build
 ```
 
 Tests create synthetic media only. Hardware integration tests skip when
-runtime probes fail. See [BENCHMARK.md](BENCHMARK.md) for measurements.
-The wheel includes all frontend assets and notices; see `THIRD_PARTY_LICENSES`.
-LANSync is licensed under the [BSD 3-Clause License](LICENSE). Bundled
+runtime probes fail. See the [benchmarks](https://github.com/spy1345a/LANSync/blob/main/BENCHMARK.md) for measurements.
+The wheel includes all frontend assets and [third-party notices](https://github.com/spy1345a/LANSync/blob/main/THIRD_PARTY_LICENSES).
+LANSync is licensed under the [BSD 3-Clause License](https://github.com/spy1345a/LANSync/blob/main/LICENSE). Bundled
 third-party assets retain their respective licenses.
 
-Before releasing, verify PyPI ownership or availability of **lansync-video**.
+<details>
+<summary><strong>Publishing a release</strong></summary>
+
 In GitHub **Settings → Secrets and variables → Actions**, add a repository
 secret named `PYPI_API_TOKEN` containing the full PyPI API token (including
 `pypi-`). Publishing runs without a GitHub environment or manual approval.
@@ -158,11 +249,32 @@ with `vMAJOR.MINOR.PATCH` matching the version in `pyproject.toml`:
 
 ```sh
 git switch main
-git tag v0.1.0
-git push --atomic origin main refs/tags/v0.1.0
+version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+git tag "v$version"
+git push --atomic origin main "refs/tags/v$version"
 ```
 
 A new version tag automatically runs tests, builds and checks the wheel and
 sdist, then publishes both to PyPI. Only the publish job receives the token.
 Tags on commits outside `main` stop at the branch check. Ordinary branch
 pushes never publish.
+
+</details>
+
+## CLI options
+
+Run `lansync` without arguments to share the current folder on port `8000`.
+Use either `--dir` or `--file`, never both. Paths can be relative or absolute.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--dir PATH` | Current directory | Scan a folder and its subfolders for videos. |
+| `--file PATH` | — | Share one video and its matching subtitles. |
+| `--host ADDRESS` | `0.0.0.0` | Choose the address to listen on. The default listens on all IPv4 interfaces. Use `127.0.0.1` for local access only. |
+| `--port PORT` | `8000` | Set the shared HTTP and WebSocket port, from `1` to `65535`. |
+| `--hwaccel BACKEND` | `auto` | Detect hardware automatically, force `cpu`, or request `vaapi`, `qsv`, `nvenc`, `amf`, `videotoolbox`, `d3d11va`, `dxva2`, or `v4l2m2m`. |
+| `--gpu-device DEVICE` | `auto` | Select a GPU by DRM render path for VAAPI/QSV or by index for NVIDIA, such as `/dev/dri/renderD128` or `0`. |
+| `--max-transcodes N` | `2` | Limit concurrent streaming segment jobs. Set a positive integer. |
+| `--list-hwaccel` | — | Test hardware decoding and encoding, print the results, and exit. |
+| `--version` | — | Print the installed LANSync version and exit. |
+| `-h`, `--help` | — | Show usage instructions and all available options, then exit. |
