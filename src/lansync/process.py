@@ -1,10 +1,7 @@
 import asyncio
-import os
-import sys
 import tempfile
 import weakref
 from io import BytesIO
-from pathlib import Path
 from threading import Lock
 
 FF = [
@@ -28,23 +25,11 @@ class MediaError(Exception):
     pass
 
 
-def segment_file():
-    # /tmp is often tmpfs on Linux. Prefer the user's cache filesystem there
-    # unless the operator explicitly selected a temporary directory.
-    if sys.platform.startswith("linux") and not os.environ.get("TMPDIR"):
-        try:
-            cache = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-            return tempfile.TemporaryFile(dir=cache)
-        except (OSError, RuntimeError):
-            pass
-    return tempfile.TemporaryFile()
-
-
 class DiskSegment:
     """A temporary segment shared by the cache and independently paced readers."""
 
     def __init__(self):
-        self.file = segment_file()
+        self.file = tempfile.TemporaryFile(prefix="lansync-")  # noqa: SIM115
         # Eviction can race an active transfer. The last owner releases the file.
         weakref.finalize(self, self.file.close)
         self.lock = Lock()
