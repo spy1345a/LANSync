@@ -1,5 +1,11 @@
 import asyncio
+import os
+import sys
+import tempfile
+import weakref
 from io import BytesIO
+from pathlib import Path
+from threading import Lock
 
 FF = [
     "ffmpeg",
@@ -22,7 +28,50 @@ class MediaError(Exception):
     pass
 
 
-async def run(args, cap=4 << 20, timeout=30, progress=None, consume=None):
+def segment_file():
+    # /tmp is often tmpfs on Linux. Prefer the user's cache filesystem there
+    # unless the operator explicitly selected a temporary directory.
+    if sys.platform.startswith("linux") and not os.environ.get("TMPDIR"):
+        try:
+            cache = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+            return tempfile.TemporaryFile(dir=cache)
+        except (OSError, RuntimeError):
+            pass
+    return tempfile.TemporaryFile()
+
+
+class DiskSegment:
+    """A temporary segment shared by the cache and independently paced readers."""
+
+    def __init__(self):
+        self.file = segment_file()
+        # Eviction can race an active transfer. The last owner releases the file.
+        weakref.finalize(self, self.file.close)
+        self.lock = Lock()
+        self.size = 0
+
+    def __len__(self):
+        return self.size
+
+    def write(self, data):
+        self.file.write(data)
+        self.size += len(data)
+
+    def chunks(self):
+        # StreamingResponse runs this iterator in its worker pool. Keep a
+        # separate offset per viewer and never hold the lock across a yield.
+        offset = 0
+        while offset < self.size:
+            with self.lock:
+                self.file.seek(offset)
+                chunk = self.file.read(256 << 10)
+            if not chunk:
+                raise OSError("Truncated temporary segment")
+            offset += len(chunk)
+            yield chunk
+
+
+async def run(args, cap=4 << 20, timeout=30, progress=None, consume=None, spill=None):
     p = await asyncio.create_subprocess_exec(
         *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
     )
@@ -36,22 +85,38 @@ async def run(args, cap=4 << 20, timeout=30, progress=None, consume=None):
         return tail.decode(errors="replace")
 
     err = asyncio.create_task(errors())
+    disk = None
     try:
         async with asyncio.timeout(timeout):
             data = BytesIO()
+            size = 0
             while chunk := await p.stdout.read(65536):
                 if consume:
                     consume(chunk)
                     await asyncio.sleep(0)
                     continue
-                if data.tell() + len(chunk) > cap:
+                size += len(chunk)
+                if size > cap:
                     raise MediaError("Media output exceeds size limit")
                 data.write(chunk)
+                # Batch writes after spilling rather than dispatching a thread
+                # for every small pipe read. Small segments never touch disk.
+                if spill and data.tell() >= (spill if disk is None else 1 << 20):
+                    if disk is None:
+                        disk = await asyncio.to_thread(DiskSegment)
+                    await asyncio.to_thread(disk.write, data.getvalue())
+                    data = BytesIO()
             if await p.wait():
                 raise MediaError(await err or f"{args[0]} exited {p.returncode}")
+            if disk is not None:
+                await asyncio.to_thread(disk.write, data.getvalue())
+                await asyncio.to_thread(disk.file.flush)
+                return disk
             return data.getvalue()
     except TimeoutError as exc:
         raise MediaError("Processing timed out") from exc
+    except OSError as exc:
+        raise MediaError(f"Cannot store temporary media: {exc}") from exc
     finally:
         if p.returncode is None:
             try:

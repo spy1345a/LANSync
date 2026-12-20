@@ -2,9 +2,9 @@ import itertools
 import math
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 
-from .process import LOCAL, MediaError, run
+from .process import LOCAL, DiskSegment, MediaError, run
 
 HLS = "application/vnd.apple.mpegurl"
 STEP = 4
@@ -136,11 +136,13 @@ def routes(lib, manager):
             raise HTTPException(404)
         identity = (key, mode, audio if mode == "audio" else -1, burn, index)
         data = await manager.get(identity, m, times[index], times[index + 1], request)
-        return Response(
-            data,
-            media_type="video/mp2t",
-            headers={"Cache-Control": "private, max-age=300"},
-        )
+        headers = {"Cache-Control": "private, max-age=300"}
+        if isinstance(data, DiskSegment):
+            headers["Content-Length"] = str(len(data))
+            return StreamingResponse(
+                data.chunks(), media_type="video/mp2t", headers=headers
+            )
+        return Response(data, media_type="video/mp2t", headers=headers)
 
     @api.get("/{key}/stats")
     async def stats(key: str, burn: int = -1):
