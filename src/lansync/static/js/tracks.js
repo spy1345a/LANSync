@@ -1,6 +1,7 @@
 import { $, report } from "./library.js";
 const video = document.querySelector("video");
 let renderer,
+  readyTimer,
   track,
   version = 0;
 export function bitmap() {
@@ -43,12 +44,13 @@ export function configure(m, restart) {
     }
     display(m);
   };
-  for (const id of ["delay", "size", "color"])
+  for (const id of ["delay", "size", "color", "styles"])
     $(id).onchange = () => display(m);
   display(m);
 }
 function clear() {
   version++;
+  clearTimeout(readyTimer);
   if (renderer) {
     renderer.dispose();
     renderer = null;
@@ -59,12 +61,14 @@ function clear() {
     track = null;
   }
 }
-export function display(m) {
+export async function display(m) {
   clear();
   const token = version,
     i = +$("subs").value,
     s = m.subtitles[i];
-  const styled = ["ass", "ssa"].includes(s?.codec);
+  const ass = ["ass", "ssa"].includes(s?.codec);
+  const styled = ass && $("styles").value === "styled";
+  $("ass-mode").hidden = !ass;
   $("delay").disabled = $("size").disabled = bitmap() >= 0;
   $("color").disabled = styled || bitmap() >= 0;
   if (!s || bitmap() >= 0) return;
@@ -72,27 +76,56 @@ export function display(m) {
     delay = Math.max(-60, Math.min(60, +$("delay").value));
   const size = parseInt($("size").value) / 100;
   if (styled) {
+    function fallback() {
+      if (token !== version) return;
+      $("styles").value = "plain";
+      display(m);
+    }
     try {
+      const response = await fetch(url);
+      if (!response.ok) throw Error("Cannot extract ASS subtitles");
+      const script = await response.text();
+      if (token !== version) return;
+      if (!script.trim()) throw Error("Empty ASS track");
+      // Scale style fonts, not the canvas: moving the bottom edge clips dialogue.
+      const subContent =
+        size === 1
+          ? script
+          : script.replace(
+              /^(Style:\s*[^,\r\n]*,[^,\r\n]*,\s*)(\d+(?:\.\d+)?)/gim,
+              (_, prefix, points) => prefix + Number(points) * size,
+            );
       renderer = new SubtitlesOctopus({
         video,
-        subUrl: url,
+        subContent,
         timeOffset: -delay,
         fonts: m.fonts.map((_, j) => `/tracks/${m.id}/font/${j}`),
         workerUrl: "/static/vendor/subtitles-octopus-worker.js",
         legacyWorkerUrl: "/static/vendor/subtitles-octopus-worker-legacy.js",
         fallbackFont: "/static/vendor/default.woff2",
-        onError: () => report("Styled subtitle renderer failed"),
+        onReady: () => {
+          if (token === version) clearTimeout(readyTimer);
+        },
+        onError: () => {
+          if (token !== version) return;
+          // Octopus disposes its own worker and canvas after this callback.
+          renderer = null;
+          fallback();
+        },
       });
-      renderer.canvas.style.transform = `scale(${size})`;
-    } catch (e) {
-      report(e);
+      // A track selected mid-playback or while paused missed the initial events.
+      renderer.setRate(video.playbackRate);
+      renderer.setIsPaused(video.paused, video.currentTime - delay);
+      readyTimer = setTimeout(fallback, 20000);
+    } catch {
+      fallback();
     }
   } else {
     video.style.setProperty("--cue-size", `${size * 100}%`);
     video.style.setProperty("--cue-color", $("color").value);
     track = document.createElement("track");
     track.kind = "subtitles";
-    track.src = url;
+    track.src = ass ? `${url}?plain=true` : url;
     track.onerror = () => {
       if (version === token) report("Unsupported or damaged subtitle track");
     };

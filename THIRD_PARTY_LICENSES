@@ -5,4 +5,6 @@ OCTOPUS-LICENSE, COPYRIGHT. These unmodified, separately loaded worker files
 may be replaced or rebuilt. Corresponding source, dependency versions and
 build scripts:
 https://github.com/libass/JavascriptSubtitlesOctopus/tree/f5ead60c287fd6b84d4561a3b4fcc65dcd0d1f54
+LANSync modifies the subtitles-octopus.js browser wrapper to preserve
+rendered captions across redundant canvas resizes.
 Roboto Latin regular 5.2.5 via Fontsource: FONT-LICENSE

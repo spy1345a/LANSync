@@ -1,4 +1,5 @@
 import socket
+import subprocess
 import threading
 import time
 
@@ -121,6 +122,59 @@ def test_hot_add(party, tmp_path):
     for page in (a, b):
         page.locator("#title", has_text="Incoming").wait_for()
         playing(page, 0.5)
+
+
+def test_embedded_ass(party, tmp_path):
+    join, _ = party
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            tmp_path / "Direct.mp4",
+            "-i",
+            tmp_path / "Direct.ass",
+            "-map",
+            "0",
+            "-map",
+            "1",
+            "-c",
+            "copy",
+            "-t",
+            "23",
+            tmp_path / "Styled.mkv",
+        ],
+        check=True,
+    )
+    page = join()
+    page.click("#refresh")
+    page.get_by_text("Styled", exact=True).click()
+    playing(page, 1)
+    page.keyboard.press("k")
+    page.wait_for_function("document.querySelector('video').paused")
+    setting(page, "#size", "150%")
+    setting(page, "#subs", "0")
+    page.wait_for_function(
+        """()=>{const c=document.querySelector('canvas');return c&&c.getContext('2d')?.getImageData(0,0,c.width,c.height).data.some(x=>x)}""",
+        timeout=7000,
+    )
+    page.evaluate("window.dispatchEvent(new Event('resize'))")
+    assert page.locator("canvas").evaluate(
+        "c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x)"
+    )
+    assert (
+        page.locator("canvas").bounding_box()["height"]
+        <= page.locator("video").bounding_box()["height"]
+    )
+    page.click("#captions")
+    page.evaluate("window.SubtitlesOctopus = undefined")
+    page.click("#captions")
+    page.wait_for_function(
+        "document.querySelector('track')?.track.activeCues?.[0]?.text.includes('Watch')",
+        timeout=7000,
+    )
+    assert page.input_value("#styles") == "plain"
 
 
 def test_party(party):

@@ -1437,14 +1437,17 @@ var SubtitlesOctopus = function (options) {
         }
 
 
+        // LANSync: assigning even the same dimensions clears a static ASS cue.
+        width = Math.round(width);
+        height = Math.round(height);
         if (
           self.canvas.width != width ||
           self.canvas.height != height ||
-          self.canvas.style.top != top ||
-          self.canvas.style.left != left
+          self.canvas.style.top != top + 'px' ||
+          self.canvas.style.left != left + 'px'
         ) {
-            self.canvas.width = width;
-            self.canvas.height = height;
+            if (self.canvas.width != width) self.canvas.width = width;
+            if (self.canvas.height != height) self.canvas.height = height;
 
             if (videoSize != null) {
                 self.canvasParent.style.position = 'relative';

@@ -138,7 +138,7 @@ Videos/
 | Format | How it appears |
 |---|---|
 | SRT and WebVTT | Browser-rendered text with adjustable size, color, and timing. |
-| ASS and SSA | Bundled libass renderer preserves styles and uses attached TTF/OTF fonts. Size scales the rendered canvas. |
+| ASS and SSA | Bundled libass preserves styles and uses attached TTF/OTF fonts. Size adjusts style fonts. If the renderer fails, playback falls back to plain captions. You can also choose **Settings → ASS styles → Plain text**. |
 | PGS and VobSub | FFmpeg overlays bitmaps for the viewer who selected them. Supports `.sup` and paired `.idx`/`.sub` where FFmpeg can read them. |
 
 The fallback font covers Latin text. Missing characters may require an
