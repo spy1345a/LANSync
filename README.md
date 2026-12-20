@@ -220,9 +220,9 @@ video encoder. The browser controls its own hardware decoding.
   Small segments share a 96 MiB memory cache. At 16 MiB, a segment spills
   to a temporary file and is served in 256 KiB chunks. The file cache holds
   up to 512 MiB; larger segments bypass it. Active transfers keep their files
-  until the last reader finishes. Linux prefers the user cache directory
-  (`$XDG_CACHE_HOME` or `~/.cache`) because `/tmp` is often RAM-backed.
-  Set `TMPDIR` before starting LANSync to choose a different temporary folder.
+  until the last reader finishes. LANSync uses Python's system temporary
+  directory on all platforms. To choose a disk-backed folder, set `TEMP` on
+  Windows or `TMPDIR` on Linux/macOS before starting LANSync.
   Each job has a 45-second timeout and a safety limit of 1 GiB for video or
   48 MiB for audio. Thumbnails have a separate 24 MiB cache.
   There are 16 queue slots beyond active jobs. Abandoned jobs
