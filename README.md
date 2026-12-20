@@ -152,7 +152,7 @@ Videos/
 | Format | How it appears |
 |---|---|
 | SRT and WebVTT | Browser-rendered text with adjustable size, color, and timing. |
-| ASS and SSA | Bundled libass preserves styles and uses attached TTF/OTF fonts. Size adjusts style fonts. If the renderer fails, playback falls back to plain captions. You can also choose **Settings → ASS styles → Plain text**. |
+| ASS and SSA | LANSync converts the selected track to temporary WebVTT captions by default. The original files stay untouched. Choose **Settings → ASS styles → Original** for libass styling and attached fonts. If that renderer fails, LANSync switches back to plain text. |
 | PGS and VobSub | FFmpeg overlays bitmaps for the viewer who selected them. Supports `.sup` and paired `.idx`/`.sub` where FFmpeg can read them. |
 
 The fallback font covers Latin text. Missing characters may require an

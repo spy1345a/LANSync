@@ -6,7 +6,6 @@
     <title>LANSync</title>
     <link rel="stylesheet" href="/static/css/style.css" />
     <script src="/static/vendor/hls.min.js" defer></script>
-    <script src="/static/vendor/subtitles-octopus.js" defer></script>
     <script type="module" src="/static/js/library.js"></script>
   </head>
   <body>
@@ -167,8 +166,8 @@
             <label id="ass-mode" hidden>
               ASS styles
               <select id="styles">
+                <option value="plain" selected>Plain text</option>
                 <option value="styled">Original</option>
-                <option value="plain">Plain text</option>
               </select>
             </label>
             <label
