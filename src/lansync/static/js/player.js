@@ -11,6 +11,7 @@ let media,
   waiting = 0,
   attempting = false;
 const thresholds = { soft: 0.1, hard: 0.5 };
+const bufferAhead = 24; // Seconds of media, independent of the shared clock.
 const toggle = () => send(state.playing ? "pause" : "play");
 function seek(t) {
   send("seek", Math.max(0, t));
@@ -315,9 +316,10 @@ async function start(force) {
     if (Hls.isSupported()) {
       hls = new Hls({
         startPosition: target(),
-        maxBufferLength: 12,
-        maxMaxBufferLength: 24,
-        backBufferLength: 12,
+        // Target the same duration even when the byte-based default is shorter.
+        maxBufferLength: bufferAhead,
+        maxMaxBufferLength: bufferAhead,
+        backBufferLength: 4,
         fragLoadingTimeOut: 50000,
       });
       hls.on(Hls.Events.ERROR, (_, e) => {
@@ -356,8 +358,11 @@ export function update() {
   let buffered = 0;
   const ranges = v.buffered;
   for (let i = 0; i < ranges.length; i++)
-    if (ranges.start(i) <= v.currentTime && ranges.end(i) >= v.currentTime)
+    if (ranges.start(i) <= v.currentTime && ranges.end(i) >= v.currentTime) {
       buffered = ranges.end(i);
+      break;
+    }
+  const ahead = Math.max(0, buffered - v.currentTime);
   slider.style.setProperty("--buffer", `${(100 * buffered) / media.duration}%`);
   icon("play", state.playing, state.playing ? "Pause" : "Play", "K");
   $("speed").value = state.speed;
@@ -408,6 +413,7 @@ export function update() {
   $("info").textContent =
     `Source: ${media.format} / ${media.codec} · ${media.width}×${media.height} · ${media.fps.toFixed(2)} fps
 Source bitrate: ${media.bitrate ? Math.round(media.bitrate / 1000) + " kb/s" : "unknown"}
+Buffered ahead: ${ahead.toFixed(1)} s${hls ? ` · target ${bufferAhead} s` : " · browser managed"}
 Mode: ${mode === "direct" ? "Direct · browser decoder" : mode === "copy" ? "Video remux · " + media.codec : "Transcode · " + (stats.pipeline || "awaiting segment")}
 Audio: ${a?.codec || "none"}${convert ? " → AAC stereo" : ""}
 ${stats.kbps ? `Video segment: ${stats.kbps} kb/s · ${stats.speed || ""}\n` : ""}${media.capabilities ? `Browser estimate: smooth ${media.capabilities.smooth}, efficient ${media.capabilities.powerEfficient}\n` : ""}Output: ${mode === "encode" ? "H.264" : media.codec}
