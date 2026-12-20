@@ -46,6 +46,37 @@ def test_remux(tmp_path):
         assert c.get(url + "/audio/1.ts?audio=0").content.startswith(b"G")
 
 
+def test_bluray_remux(tmp_path):
+    # CBR filler produces a Blu-ray-sized segment without encoding 4K frames.
+    f = generate(
+        tmp_path / "peak.mkv",
+        duration=7,
+        extra=[
+            "-b:v",
+            "115M",
+            "-minrate",
+            "115M",
+            "-maxrate",
+            "115M",
+            "-bufsize",
+            "115M",
+            "-x264-params",
+            "nal-hrd=cbr",
+            "-force_key_frames",
+            "2",
+            "-g",
+            "96",
+        ],
+    )
+    with TestClient(create_app(f)) as c:
+        url = "/hls/" + c.get("/api/library").json()[0]["id"]
+        manifest = c.get(url + "/copy.m3u8").text
+        assert manifest.count("#EXTINF:") == 3
+        segment = c.get(url + "/copy/1.ts")
+        assert segment.status_code == 200
+        assert segment.content.startswith(b"G") and len(segment.content) > 48 << 20
+
+
 def test_sharing(movie):
     async def exercise():
         lib = Library(movie)

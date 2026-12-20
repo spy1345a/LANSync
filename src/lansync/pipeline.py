@@ -65,6 +65,8 @@ class Manager:
                 if not m.valid():
                     raise MediaError("Source changed")
                 data = await self.generate(key, m, start, end)
+                if len(data) > self.capacity:
+                    return data
                 self.cache[key] = data
                 while sum(map(len, self.cache.values())) > self.capacity:
                     self.cache.popitem(last=False)
@@ -103,7 +105,7 @@ class Manager:
             try:
                 data = await run(
                     command(m, mode, audio, burn, start, end, plan),
-                    cap=48 << 20,
+                    cap=(48 if mode == "audio" else 192) << 20,
                     timeout=45,
                     progress=progress,
                 )

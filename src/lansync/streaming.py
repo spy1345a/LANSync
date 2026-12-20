@@ -21,6 +21,9 @@ async def timeline(m, copy):
         if m.keys is None:
             keys = [0.0]
             pending = b""
+            # Leave room for bitrate peaks and the wait for the next keyframe.
+            bitrate = m.meta["bitrate"]
+            interval = min(STEP, max(1, (24 << 20) * 8 / bitrate)) if bitrate else STEP
 
             def packets(chunk):
                 nonlocal pending
@@ -34,7 +37,7 @@ async def timeline(m, copy):
                             t = float(pts) - m.meta["start"]
                         except ValueError:
                             continue
-                        if keys[-1] + STEP - 0.1 <= t < duration - 0.15:
+                        if keys[-1] + interval - 0.1 <= t < duration - 0.15:
                             keys.append(t)
 
             await run(

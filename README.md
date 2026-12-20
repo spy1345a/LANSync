@@ -216,8 +216,10 @@ video encoder. The browser controls its own hardware decoding.
   suppressed for five minutes. A failed direct or remux session can retry
   as H.264. Browser/driver support, unusual timestamps, HDR, extremely long
   GOPs and files without a usable duration can limit playback.
-* Segments are held in a 96 MiB memory LRU (48 MiB per output, 45-second
-  job timeout); thumbnails have a separate 24 MiB cache. No segment files
+* High-bitrate remuxes target shorter segments at available keyframes.
+  Video segments up to 192 MiB and audio segments up to 48 MiB are supported
+  with a 45-second job timeout. Segments larger than the 96 MiB memory cache
+  bypass it. Thumbnails have a separate 24 MiB cache. No segment files
   are written. There are 16 queue slots beyond active jobs. Abandoned jobs
   have two seconds of grace. Metadata, cue extraction and indexing have
   separate worker limits. Probes use a temporary directory during startup.

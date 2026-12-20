@@ -1,4 +1,5 @@
 import asyncio
+from io import BytesIO
 
 FF = [
     "ffmpeg",
@@ -37,18 +38,18 @@ async def run(args, cap=4 << 20, timeout=30, progress=None, consume=None):
     err = asyncio.create_task(errors())
     try:
         async with asyncio.timeout(timeout):
-            data = bytearray()
+            data = BytesIO()
             while chunk := await p.stdout.read(65536):
                 if consume:
                     consume(chunk)
                     await asyncio.sleep(0)
                     continue
-                data.extend(chunk)
-                if len(data) > cap:
+                if data.tell() + len(chunk) > cap:
                     raise MediaError("Media output exceeds size limit")
+                data.write(chunk)
             if await p.wait():
                 raise MediaError(await err or f"{args[0]} exited {p.returncode}")
-            return bytes(data)
+            return data.getvalue()
     except TimeoutError as exc:
         raise MediaError("Processing timed out") from exc
     finally:
