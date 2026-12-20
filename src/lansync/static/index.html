@@ -36,7 +36,7 @@
         <div id="grid">Scanning…</div>
       </section>
       <section id="player" hidden>
-        <div id="screen">
+        <div id="screen" tabindex="-1">
           <div id="stage">
             <video playsinline preload="auto"></video
             ><button id="join" hidden>Join Playback</button>
@@ -138,6 +138,14 @@
           </div>
           <div id="settings" hidden>
             <label
+              >Video fit
+              <select id="fit">
+                <option value="contain">Fit · whole frame</option>
+                <option value="cover">Fill · crop edges</option>
+                <option value="fill">Stretch</option>
+              </select>
+            </label>
+            <label
               >Speed (everyone)
               <select id="speed">
                 <option value="0.5">0.5×</option>
@@ -180,6 +188,7 @@
             /></label>
           </div>
           <span role="status" id="status"></span>
+          <output id="fit-feedback" hidden></output>
         </div>
         <div class="row">
           <h1 id="title"></h1>
