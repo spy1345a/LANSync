@@ -107,8 +107,14 @@ Late arrivals join at the current position. If a viewer starts buffering,
 LANSync can briefly pause the group and resume when everyone is ready.
 
 Move the pointer or tap the video to reveal the controls. Double-click the
-video for fullscreen. Use **Settings** (gear) to change playback speed,
+video for fullscreen. If the browser blocks fullscreen, the player fills
+the browser window instead. Use **Settings** (gear) to change playback speed,
 choose audio and subtitle tracks, or adjust subtitle timing and appearance.
+
+**Settings → Video fit** is saved on your device. **Fit** shows the whole
+frame at its original proportions, with black bars if needed. **Fill** crops
+the edges to cover the display. **Stretch** covers the display without
+cropping but can distort the picture.
 
 ### Keyboard shortcuts
 
@@ -120,6 +126,7 @@ choose audio and subtitle tracks, or adjust subtitle timing and appearance.
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Raise or lower volume | You |
 | <kbd>M</kbd> | Mute or unmute | You |
 | <kbd>F</kbd> | Toggle fullscreen | You |
+| <kbd>A</kbd> | Cycle Fit, Fill and Stretch | You |
 | <kbd>C</kbd> | Toggle subtitles | You |
 
 ### Subtitles

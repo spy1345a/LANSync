@@ -135,6 +135,8 @@ pre {
   height: min(75dvh, 51.75vw, 742px);
 }
 video {
+  object-fit: contain;
+  object-position: center;
   width: 100%;
   height: 100%;
   display: block;
@@ -148,11 +150,44 @@ video {
   transform: translate(-50%, -50%);
   z-index: 5;
 }
-#screen:fullscreen {
+#screen.expanded {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  z-index: 10;
+  outline: none;
   border-radius: 0;
 }
-#screen:fullscreen #stage {
-  height: 100%;
+#screen.expanded #stage {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+html:has(#screen.expanded) {
+  overflow: hidden;
+}
+#screen.expanded #controls {
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+#screen.expanded #settings {
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  max-height: calc(100% - 86px - env(safe-area-inset-bottom));
+}
+#fit-feedback {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #101010df;
+  padding: 8px 16px;
+  border-radius: 8px;
+  white-space: nowrap;
+  pointer-events: none;
 }
 #controls,
 #status {

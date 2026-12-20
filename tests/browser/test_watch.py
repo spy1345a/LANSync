@@ -101,6 +101,46 @@ def setting(page, selector, value):
     page.wait_for_selector("#settings", state="hidden")
 
 
+def test_fullscreen_fit(party):
+    join, _ = party
+    page = join()
+    page.get_by_text("Direct", exact=True).click()
+    playing(page, 0.5)
+    video = page.locator("video")
+    for width, height in [(1920, 810), (390, 844), (800, 600), (844, 390)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.dblclick("video")
+        page.wait_for_function("document.fullscreenElement?.id === 'screen'")
+        page.wait_for_function(
+            """() => {
+              const r = document.querySelector('video').getBoundingClientRect();
+              return r.x === 0 && r.y === 0 &&
+                r.width === innerWidth && r.height === innerHeight;
+            }""",
+            timeout=3000,
+        )
+        for mode in ("contain", "cover", "fill"):
+            assert video.evaluate("v => getComputedStyle(v).objectFit") == mode
+            page.keyboard.press("a")
+        page.keyboard.press("f")
+        page.wait_for_function("!document.fullscreenElement")
+    setting(page, "#fit", "cover")
+    page.reload()
+    playing(page, 0.5)
+    assert video.evaluate("v => getComputedStyle(v).objectFit") == "cover"
+    page.evaluate(
+        """() => {
+          document.querySelector('#screen').requestFullscreen =
+            () => Promise.reject(new Error('Fullscreen unavailable'));
+        }"""
+    )
+    page.click("#full")
+    page.wait_for_selector("#screen.expanded")
+    assert video.bounding_box() == {"x": 0, "y": 0, "width": 844, "height": 390}
+    page.keyboard.press("Escape")
+    page.wait_for_selector("#screen.expanded", state="detached")
+
+
 def test_hot_add(party, tmp_path):
     join, _ = party
     a, b = join(), join()

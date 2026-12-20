@@ -46,11 +46,55 @@ function volume(x) {
   v.volume = Math.min(1, Math.max(0, x));
   v.muted = false;
 }
-function fullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else if ($("screen").requestFullscreen)
-    $("screen").requestFullscreen().catch(report);
-  else v.webkitEnterFullscreen?.();
+function expanded(full) {
+  const screen = $("screen");
+  screen.classList.toggle("expanded", full);
+  icon("full", full, full ? "Exit fullscreen" : "Fullscreen", "F");
+  settings(false);
+  if (full) screen.focus({ preventScroll: true });
+}
+function nativeScreen() {
+  return document.fullscreenElement || document.webkitFullscreenElement;
+}
+async function fullscreen() {
+  const screen = $("screen");
+  if (nativeScreen() === screen) {
+    try {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(
+        document,
+      );
+    } catch (error) {
+      report(error);
+    }
+    return;
+  }
+  if (screen.classList.contains("expanded")) return expanded(false);
+  try {
+    if (screen.requestFullscreen) {
+      await screen.requestFullscreen({ navigationUI: "hide" });
+      return;
+    }
+    if (screen.webkitRequestFullscreen) {
+      screen.webkitRequestFullscreen();
+      return;
+    }
+  } catch {
+    // Some mobile browsers only allow native fullscreen for the video itself.
+  }
+  expanded(true);
+}
+let fitTimer;
+function applyFit() {
+  const fit = $("fit");
+  v.style.objectFit = fit.value;
+  try {
+    localStorage.setItem("lansync.fit", fit.value);
+  } catch {}
+  const feedback = $("fit-feedback");
+  feedback.textContent = fit.selectedOptions[0].text;
+  feedback.hidden = false;
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(() => (feedback.hidden = true), 1400);
 }
 function icon(id, active, label, key) {
   const button = $(id);
@@ -147,17 +191,27 @@ function bind() {
     $("captions").setAttribute("aria-pressed", selected > 0);
   });
   $("full").onclick = fullscreen;
-  document.addEventListener("fullscreenchange", () => {
-    const full = !!document.fullscreenElement;
-    icon("full", full, full ? "Exit fullscreen" : "Fullscreen", "F");
-    reveal();
-  });
+  for (const event of ["fullscreenchange", "webkitfullscreenchange"])
+    document.addEventListener(event, () => expanded(nativeScreen() === screen));
+  const fit = $("fit");
+  try {
+    const saved = localStorage.getItem("lansync.fit");
+    if (Array.from(fit.options).some((option) => option.value === saved))
+      v.style.objectFit = fit.value = saved;
+  } catch {}
+  fit.onchange = applyFit;
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("settings").hidden) {
       settings(false);
       $("gear").focus();
       return;
     }
+    if (
+      e.key === "Escape" &&
+      screen.classList.contains("expanded") &&
+      !nativeScreen()
+    )
+      return expanded(false);
     if (
       $("player").hidden ||
       e.target.matches(
@@ -180,6 +234,10 @@ function bind() {
       arrowup: () => volume(v.volume + 0.05),
       arrowdown: () => volume(v.volume - 0.05),
       f: fullscreen,
+      a: () => {
+        fit.selectedIndex = (fit.selectedIndex + 1) % fit.options.length;
+        applyFit();
+      },
       m: () => $("mute").click(),
       c: () => $("captions").click(),
     }[e.key.toLowerCase()];
