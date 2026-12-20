@@ -217,10 +217,15 @@ video encoder. The browser controls its own hardware decoding.
   as H.264. Browser/driver support, unusual timestamps, HDR, extremely long
   GOPs and files without a usable duration can limit playback.
 * High-bitrate remuxes target shorter segments at available keyframes.
-  Video segments up to 192 MiB and audio segments up to 48 MiB are supported
-  with a 45-second job timeout. Segments larger than the 96 MiB memory cache
-  bypass it. Thumbnails have a separate 24 MiB cache. No segment files
-  are written. There are 16 queue slots beyond active jobs. Abandoned jobs
+  Small segments share a 96 MiB memory cache. At 16 MiB, a segment spills
+  to a temporary file and is served in 256 KiB chunks. The file cache holds
+  up to 512 MiB; larger segments bypass it. Active transfers keep their files
+  until the last reader finishes. Linux prefers the user cache directory
+  (`$XDG_CACHE_HOME` or `~/.cache`) because `/tmp` is often RAM-backed.
+  Set `TMPDIR` before starting LANSync to choose a different temporary folder.
+  Each job has a 45-second timeout and a safety limit of 1 GiB for video or
+  48 MiB for audio. Thumbnails have a separate 24 MiB cache.
+  There are 16 queue slots beyond active jobs. Abandoned jobs
   have two seconds of grace. Metadata, cue extraction and indexing have
   separate worker limits. Probes use a temporary directory during startup.
 * WebSocket revisions and monotonic timestamps define playback. The client

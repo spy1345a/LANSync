@@ -75,6 +75,25 @@ def test_bluray_remux(tmp_path):
         segment = c.get(url + "/copy/1.ts")
         assert segment.status_code == 200
         assert segment.content.startswith(b"G") and len(segment.content) > 48 << 20
+        assert int(segment.headers["content-length"]) == len(segment.content)
+        manager = c.app.state.manager
+        assert not manager.cache
+        (stored,) = manager.disk_cache.values()
+        assert len(stored) == len(segment.content)
+
+        # Eviction must not close a file still being streamed to slower viewers.
+        first, second = stored.chunks(), stored.chunks()
+        handle = stored.file
+        del stored
+        manager.disk_cache.clear()
+        start = next(first)
+        assert start == next(second) == segment.content[: len(start)]
+        assert next(first) == segment.content[len(start) : 2 * len(start)]
+        first.close()
+        assert not handle.closed
+        assert next(second) == segment.content[len(start) : 2 * len(start)]
+        second.close()
+        assert handle.closed
 
 
 def test_sharing(movie):

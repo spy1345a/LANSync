@@ -6,20 +6,22 @@ from time import monotonic
 from fastapi import HTTPException
 
 from .hardware.selector import Plan, plans
-from .process import MediaError, run
+from .process import DiskSegment, MediaError, run
 from .transcoding import command
 
 
 class Manager:
     """Fixed output profiles and hardware policy per session, one job per segment."""
 
-    def __init__(self, hw, limit, capacity=96 << 20):
+    def __init__(self, hw, limit, capacity=96 << 20, disk_capacity=512 << 20):
         self.hw = hw
         self.limit = limit
         self.workers = asyncio.Semaphore(limit)
         self.indexing = asyncio.Semaphore(2)
         self.cache = OrderedDict()
         self.capacity = capacity
+        self.disk_cache = OrderedDict()
+        self.disk_capacity = disk_capacity
         self.jobs = {}
         self.refs = {}
         self.stats = {}
@@ -31,15 +33,17 @@ class Manager:
             job.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self.cache.clear()
+        self.disk_cache.clear()
 
     def expire(self, key, task):
         if self.jobs.get(key) is task and not self.refs.get(key):
             task.cancel()
 
     async def get(self, key, m, start, end, request=None):
-        if key in self.cache:
-            self.cache.move_to_end(key)
-            return self.cache[key]
+        for cache in (self.cache, self.disk_cache):
+            if key in cache:
+                cache.move_to_end(key)
+                return cache[key]
         if key not in self.jobs:
             if len(self.jobs) >= self.limit + 16:
                 raise HTTPException(503, "Transcode queue full; retry shortly")
@@ -65,11 +69,15 @@ class Manager:
                 if not m.valid():
                     raise MediaError("Source changed")
                 data = await self.generate(key, m, start, end)
-                if len(data) > self.capacity:
+                if isinstance(data, DiskSegment):
+                    cache, capacity = self.disk_cache, self.disk_capacity
+                else:
+                    cache, capacity = self.cache, self.capacity
+                if len(data) > capacity:
                     return data
-                self.cache[key] = data
-                while sum(map(len, self.cache.values())) > self.capacity:
-                    self.cache.popitem(last=False)
+                cache[key] = data
+                while sum(map(len, cache.values())) > capacity:
+                    cache.popitem(last=False)
                 return data
         finally:
             self.jobs.pop(key, None)
@@ -105,7 +113,8 @@ class Manager:
             try:
                 data = await run(
                     command(m, mode, audio, burn, start, end, plan),
-                    cap=(48 if mode == "audio" else 192) << 20,
+                    spill=16 << 20,
+                    cap=48 << 20 if mode == "audio" else 1 << 30,
                     timeout=45,
                     progress=progress,
                 )
