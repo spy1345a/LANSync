@@ -106,6 +106,13 @@ order, so `Episode 2` comes before `Episode 10`.
 Late arrivals join at the current position. If a viewer starts buffering,
 LANSync can briefly pause the group and resume when everyone is ready.
 
+Each HLS.js player aims to keep **24 seconds of video ahead** on the viewer's
+device. Playback starts without waiting for the buffer to fill. The browser
+fetches more segments as you watch, while WebSocket messages keep playback
+in sync. Direct files and native HLS use the browser's own buffering policy.
+Check **Stream information → Buffered ahead** for the actual amount available.
+High bitrates, device memory limits and network speed can reduce it.
+
 Move the pointer or tap the video to reveal the controls. Double-click the
 video for fullscreen. If the browser blocks fullscreen, the player fills
 the browser window instead. Use **Settings** (gear) to change playback speed,

@@ -141,6 +141,48 @@ def test_fullscreen_fit(party):
     page.wait_for_selector("#screen.expanded", state="detached")
 
 
+def test_viewer_buffer(party, tmp_path):
+    join, _ = party
+    generate(tmp_path / "Buffered.mkv", duration=42)
+    a, b = join(), join()
+    a.click("#refresh")
+    a.get_by_text("Buffered", exact=True).click()
+    for page in (a, b):
+        playing(page, 0.5)
+        page.wait_for_function(
+            """() => {
+                const v = document.querySelector('video');
+                for (let i = 0; i < v.buffered.length; i++) {
+                    if (v.buffered.start(i) <= v.currentTime &&
+                        v.buffered.end(i) - v.currentTime >= 24) return true;
+                }
+                return false;
+            }""",
+            timeout=15000,
+        )
+    # Block media refills, but leave the synchronization socket connected.
+    blocked = []
+
+    def block(route):
+        blocked.append(route.request.url)
+        route.abort("internetdisconnected")
+
+    b.route("**/hls/**", block)
+    a.keyboard.press("k")
+    b.wait_for_function("document.querySelector('video').paused")
+    start = position(b)
+    a.keyboard.press("l")
+    b.wait_for_function(
+        "t => Math.abs(document.querySelector('video').currentTime-t)<0.2",
+        arg=start + 10,
+        timeout=3000,
+    )
+    a.keyboard.press("k")
+    playing(b, start + 11)
+    assert blocked
+    assert abs(position(a) - position(b)) < 0.5
+
+
 def test_hot_add(party, tmp_path):
     join, _ = party
     a, b = join(), join()
