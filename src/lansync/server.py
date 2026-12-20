@@ -61,7 +61,9 @@ def create_app(root, hw=None, limit=2):
 
     @app.exception_handler(MediaError)
     async def failure(request, exc):
-        logging.getLogger(__name__).warning("Processing failed: %s", exc)
+        logging.getLogger(__name__).warning(
+            "Processing failed for %s: %s", request.url.path, exc
+        )
         return JSONResponse({"detail": "Cannot process media; check server log"}, 422)
 
     @app.get("/api/library")
