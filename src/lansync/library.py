@@ -62,6 +62,41 @@ def title(p):
     return re.sub(r"[._]+", " ", p.stem).strip() or p.name
 
 
+FONT_TYPES = {
+    "font/ttf": "ttf",
+    "font/otf": "otf",
+    "font/collection": "ttc",
+    "font/woff": "woff",
+    "font/woff2": "woff2",
+    "application/x-truetype-font": "ttf",
+    "application/x-font-ttf": "ttf",
+    "application/vnd.ms-opentype": "otf",
+    "application/x-font-opentype": "otf",
+    "application/font-woff": "woff",
+}
+FONT_FORMATS = {"ttf", "otf", "ttc", "otc", "woff", "woff2"}
+
+
+def fonts(streams):
+    for stream in streams:
+        if stream["codec_type"] != "attachment":
+            continue
+        tags = {k.lower(): v for k, v in stream.get("tags", {}).items()}
+        codec = stream.get("codec_name")
+        if codec not in FONT_FORMATS:
+            mime = tags.get("mimetype", "").lower()
+            codec = (
+                FONT_TYPES.get(mime)
+                or Path(tags.get("filename", "")).suffix.lower()[1:]
+            )
+        if codec in FONT_FORMATS:
+            yield {
+                **track(stream),
+                "codec": codec,
+                "size": stream.get("extradata_size"),
+            }
+
+
 def track(s):
     tags = s.get("tags", {})
     return {
@@ -151,7 +186,7 @@ class Media:
             "bitrate": int(fmt.get("bit_rate", 0)),
             "audio": tracks("audio"),
             "subtitles": subs,
-            "fonts": [s for s in tracks("attachment") if s["codec"] in ("ttf", "otf")],
+            "fonts": list(fonts(streams)),
         }
         return self.meta
 

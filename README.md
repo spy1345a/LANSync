@@ -155,8 +155,11 @@ Videos/
 | ASS and SSA | LANSync converts the selected track to temporary WebVTT captions by default. The original files stay untouched. Choose **Settings → ASS styles → Original** for libass styling and attached fonts. If that renderer fails, LANSync switches back to plain text. |
 | PGS and VobSub | FFmpeg overlays bitmaps for the viewer who selected them. Supports `.sup` and paired `.idx`/`.sub` where FFmpeg can read them. |
 
-The fallback font covers Latin text. Missing characters may require an
-attached font. Bitmap timing and styling are fixed, and seeking into a
+Original ASS styling detects embedded TTF, OTF, TTC, OTC, WOFF and WOFF2
+fonts by codec, MIME type or filename. Large fonts use temporary storage.
+If a font cannot be extracted, LANSync substitutes its bundled Latin font.
+For missing glyphs, try **Plain text** to use your browser's system fonts.
+Bitmap timing and styling are fixed, and seeking into a
 bitmap cue can leave it hidden until the next subtitle packet.
 
 ## Hardware acceleration

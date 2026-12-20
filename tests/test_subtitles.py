@@ -3,7 +3,51 @@ from struct import pack
 
 from fastapi.testclient import TestClient
 
-from lansync.server import create_app
+from lansync.server import STATIC, create_app
+
+
+def test_font_attachments(movie, tmp_path):
+    # Exercise the real Matroska extraction path without shipping a large font.
+    large = tmp_path / "large.woff2"
+    fallback = (STATIC / "vendor/default.woff2").read_bytes()
+    large.write_bytes(fallback)
+    with large.open("ab") as f:
+        f.truncate(17 << 20)
+    broken = tmp_path / "unreadable.TTC"
+    broken.write_bytes(b"not a font")
+    video = tmp_path / "fonts.mkv"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            movie,
+            "-c",
+            "copy",
+            "-attach",
+            large,
+            "-metadata:s:t:0",
+            "mimetype=font/woff2",
+            "-attach",
+            broken,
+            "-metadata:s:t:1",
+            "mimetype=application/octet-stream",
+            video,
+        ],
+        check=True,
+    )
+    with TestClient(create_app(video)) as c:
+        key = c.get("/api/library").json()[0]["id"]
+        fonts = c.get("/api/info/" + key).json()["fonts"]
+        assert [font["codec"] for font in fonts] == ["woff2", "ttc"]
+        url = f"/tracks/{key}/font/"
+        response = c.get(url + "0")
+        assert response.status_code == 200
+        assert len(response.content) == large.stat().st_size
+        assert response.content.startswith(fallback)
+        assert c.get(url + "1").content == fallback
+        assert c.get(url + "2").status_code == 404
 
 
 def test_bitmap_overlay(movie):
