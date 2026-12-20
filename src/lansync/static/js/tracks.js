@@ -1,5 +1,25 @@
 import { $, report } from "./library.js";
 const video = document.querySelector("video");
+let rendererScript;
+
+// Plain captions need neither the libass worker nor the video's attached fonts.
+function loadRenderer() {
+  if (!rendererScript) {
+    rendererScript = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "/static/vendor/subtitles-octopus.js";
+      script.onload = resolve;
+      script.onerror = () => {
+        rendererScript = null;
+        script.remove();
+        reject(new Error("Could not load ASS renderer"));
+      };
+      document.head.append(script);
+    });
+  }
+  return rendererScript;
+}
+
 let renderer,
   readyTimer,
   track,
@@ -82,6 +102,8 @@ export async function display(m) {
       display(m);
     }
     try {
+      await loadRenderer();
+      if (token !== version) return;
       const response = await fetch(url);
       if (!response.ok) throw Error("Cannot extract ASS subtitles");
       const script = await response.text();

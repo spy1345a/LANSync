@@ -238,6 +238,12 @@ def test_embedded_ass(party, tmp_path):
     setting(page, "#size", "150%")
     setting(page, "#subs", "0")
     page.wait_for_function(
+        "document.querySelector('track')?.track.activeCues?.[0]?.text.includes('Watch')",
+        timeout=7000,
+    )
+    assert page.evaluate("typeof window.SubtitlesOctopus") == "undefined"
+    setting(page, "#styles", "styled")
+    page.wait_for_function(
         """()=>{const c=document.querySelector('canvas');return c&&c.getContext('2d')?.getImageData(0,0,c.width,c.height).data.some(x=>x)}""",
         timeout=7000,
     )
@@ -267,9 +273,10 @@ def test_party(party):
         playing(page, 1)
     setting(a, "#subs", "0")
     a.wait_for_function(
-        """()=>{const c=document.querySelector('canvas');return c&&c.getContext('2d')?.getImageData(0,0,c.width,c.height).data.some(x=>x)}""",
+        "document.querySelector('track')?.track.activeCues?.[0]?.text.includes('Watch')",
         timeout=7000,
     )
+    assert a.input_value("#styles") == "plain"
     a.click("#captions")
     assert a.input_value("#subs") == "-1"
     b.hover("video")
