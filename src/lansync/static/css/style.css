@@ -300,7 +300,7 @@ video {
   box-shadow: 0 4px 24px #0007;
   z-index: 1;
 }
-#settings label {
+#settings label:not([hidden]) {
   display: grid;
   grid-template-columns: 42% 58%;
   align-items: center;

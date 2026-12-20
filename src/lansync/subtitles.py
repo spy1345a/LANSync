@@ -15,14 +15,14 @@ def routes(lib):
     }
 
     @api.get("/{key}/sub/{index}")
-    async def subtitle(key: str, index: int):
+    async def subtitle(key: str, index: int, plain: bool = False):
         info = await lib.metadata(key)
         m = lib.get(key)
         if not 0 <= index < len(info["subtitles"]):
             raise HTTPException(404)
         sub = info["subtitles"][index]
         source = m.sidecars[sub["external"]] if "external" in sub else m.path
-        styled = sub["codec"] in ("ass", "ssa")
+        styled = sub["codec"] in ("ass", "ssa") and not plain
         fmt, mime = ("ass", "text/plain") if styled else ("webvtt", "text/vtt")
         async with workers:
             data = await run(
@@ -37,7 +37,9 @@ def routes(lib):
                     fmt,
                     "-",
                 ],
-                cap=12 << 20,
+                # Embedded tracks can require reading the entire MKV.
+                timeout=300 if "external" not in sub else 30,
+                cap=48 << 20,
             )
         return Response(data, media_type=mime, headers=headers)
 

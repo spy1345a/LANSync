@@ -101,3 +101,5 @@ def test_tracks(movie):
         for i, marker in enumerate(["WEBVTT", "Dialogue:", "WEBVTT"]):
             r = c.get(f"/tracks/{key}/sub/{i}")
             assert marker in r.text and "Hello" in r.text
+        plain = c.get(f"/tracks/{key}/sub/1?plain=true")
+        assert plain.text.startswith("WEBVTT") and "Hello" in plain.text
