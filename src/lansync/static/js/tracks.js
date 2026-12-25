@@ -68,7 +68,7 @@ export function configure(m, restart) {
     $(id).onchange = () => display(m);
   display(m);
 }
-function clear() {
+export function clear() {
   version++;
   clearTimeout(readyTimer);
   if (renderer) {

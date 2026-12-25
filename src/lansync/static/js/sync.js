@@ -1,10 +1,7 @@
 export let state = {},
   who,
   rtt;
-let socket,
-  offset,
-  retry = 500,
-  heard;
+let socket, offset;
 const now = () => performance.now() / 1000;
 export function target() {
   return (
@@ -27,43 +24,69 @@ export function send(op, value) {
 }
 export function connect(receive) {
   const label = document.getElementById("connection");
-  socket = new WebSocket(
-    `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
-  );
-  let revision = -1,
-    samples = [];
-  socket.onopen = () => {
-    heard = now();
-    retry = 500;
-    send("ping", heard);
-  };
-  const ping = setInterval(() => {
-    if (now() - heard > 12) socket.close();
-    else send("ping", now());
-  }, 2500);
-  socket.onmessage = (e) => {
-    const s = JSON.parse(e.data);
-    heard = now();
-    if ("pong" in s) {
-      who = s.who;
-      samples.push([heard - s.pong, s.now - (heard + s.pong) / 2]);
-      if (samples.length > 8) samples.shift();
-      [rtt, offset] = samples.reduce((a, b) => (a[0] < b[0] ? a : b));
-    } else if (s.revision > revision) {
-      const first = revision === -1;
-      revision = s.revision;
-      if (!samples.length) offset = s.at - heard;
-      state = s;
-      label.textContent = `Online · ${s.viewers} viewer${s.viewers === 1 ? "" : "s"}`;
-      label.className = "online";
-      receive(first);
+  let retry = 500,
+    timer,
+    ping;
+  function open() {
+    if (socket) return;
+    const ws = (socket = new WebSocket(
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
+    ));
+    let revision = -1,
+      heard = now(),
+      samples = [];
+    ws.onopen = () => {
+      if (socket !== ws) return;
+      heard = now();
+      send("ping", heard);
+    };
+    ping = setInterval(() => {
+      if (now() - heard > 12) disconnected();
+      else send("ping", now());
+    }, 2500);
+    ws.onmessage = (e) => {
+      if (socket !== ws) return;
+      const s = JSON.parse(e.data);
+      heard = now();
+      retry = 500;
+      if ("pong" in s) {
+        who = s.who;
+        samples.push([heard - s.pong, s.now - (heard + s.pong) / 2]);
+        if (samples.length > 8) samples.shift();
+        [rtt, offset] = samples.reduce((a, b) => (a[0] < b[0] ? a : b));
+      } else if (s.revision > revision) {
+        const first = revision === -1;
+        revision = s.revision;
+        if (!samples.length) offset = s.at - heard;
+        state = s;
+        label.textContent = `Online · ${s.viewers} viewer${s.viewers === 1 ? "" : "s"}`;
+        label.className = "online";
+        receive(first);
+      }
+    };
+    function disconnected() {
+      if (socket !== ws) return;
+      stop();
+      label.textContent = "Offline · reconnecting…";
+      label.className = "";
+      timer = setTimeout(open, retry);
+      retry = Math.min(8000, retry * 2);
     }
-  };
-  socket.onclose = () => {
+    ws.onclose = disconnected;
+  }
+  function stop() {
+    clearTimeout(timer);
     clearInterval(ping);
-    label.textContent = "Offline · reconnecting…";
-    label.className = "";
-    setTimeout(() => connect(receive), retry);
-    retry = Math.min(8000, retry * 2);
-  };
+    const old = socket;
+    socket = who = rtt = undefined;
+    old?.close();
+  }
+  window.addEventListener("pagehide", () => {
+    stop();
+    state = {};
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) open();
+  });
+  open();
 }

@@ -1,5 +1,5 @@
 import { connect, send, state } from "./sync.js";
-import { load, update } from "./player.js";
+import { load, unload, update } from "./player.js";
 
 export const $ = (id) => document.getElementById(id);
 export const time = (s) =>
@@ -91,7 +91,16 @@ $("search").oninput = $("sort").onchange = draw;
 export function report(e) {
   $("error").textContent = e.message || String(e);
 }
+function leave() {
+  if (!active) return;
+  active = undefined;
+  unload();
+  for (const m of items) m.card.classList.remove("active");
+  show(false);
+}
+window.addEventListener("pagehide", leave);
 async function receive(reconnected) {
+  if (!state.media) leave();
   if (reconnected || libraryRevision !== state.libraryRevision) {
     libraryRevision = state.libraryRevision;
     scanning = scan().catch((e) => {

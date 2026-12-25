@@ -1,9 +1,49 @@
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
+from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from lansync.server import create_app
 from lansync.sync import Session
+
+
+def test_failed_socket_write_releases_buffering_viewer():
+    async def exercise():
+        session = Session(None)
+        session.media = "movie"
+        session.playing = True
+        session.duration = 100
+        events = asyncio.Queue()
+        events.put_nowait({"type": "websocket.connect"})
+
+        async def send(event):
+            if event["type"] != "websocket.send":
+                return
+            if session.stalls:
+                raise OSError("connection lost")
+            events.put_nowait(
+                {"type": "websocket.receive", "text": '{"op":"buffer","media":"movie"}'}
+            )
+
+        ws = WebSocket(
+            {
+                "type": "websocket",
+                "scheme": "ws",
+                "path": "/ws",
+                "headers": [
+                    (b"host", b"testserver"),
+                    (b"origin", b"http://testserver"),
+                ],
+            },
+            events.get,
+            send,
+        )
+        await asyncio.wait_for(session.socket(ws), timeout=2)
+        assert not session.clients and not session.stalls
+        assert session.position(session.at + 1) == pytest.approx(session.base + 1)
+
+    asyncio.run(exercise())
 
 
 def test_serialized_controls_and_stale_revisions():

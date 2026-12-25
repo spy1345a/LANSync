@@ -5,6 +5,9 @@ import time
 
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 
+VIEWER_TIMEOUT = 10
+EMPTY_ROOM_GRACE = 15
+
 
 class Session:
     """All mutations run without await on the ASGI event loop."""
@@ -23,6 +26,7 @@ class Session:
         self.cooldown = {}
         self.timed_out = set()
         self.selected_at = 0
+        self.empty_since = None
 
     def position(self, now):
         advance = (
@@ -69,6 +73,15 @@ class Session:
         while True:
             await asyncio.sleep(0.5)
             now = time.monotonic()
+            if (
+                self.empty_since is not None
+                and now - self.empty_since >= EMPTY_ROOM_GRACE
+            ):
+                self.empty_since = None
+                self.media = None
+                self.playing = False
+                self.duration = self.base = 0
+                self.speed = 1
             for who, until in list(self.stalls.items()):
                 if now >= until:
                     self.ready(who)
@@ -142,6 +155,7 @@ class Session:
             await ws.close(code=1008)
             return
         await ws.accept()
+        self.empty_since = None
         self.counter += 1
         who = self.counter
         out = self.clients[who] = asyncio.Queue(12)
@@ -151,10 +165,9 @@ class Session:
             while True:
                 await asyncio.wait_for(ws.send_json(await out.get()), 5)
 
-        writer = asyncio.create_task(send())
-        try:
-            while not writer.done():
-                event = await asyncio.wait_for(ws.receive(), 25)
+        async def receive():
+            while True:
+                event = await asyncio.wait_for(ws.receive(), VIEWER_TIMEOUT)
                 if event["type"] == "websocket.disconnect":
                     break
                 raw = event.get("text", "")
@@ -175,8 +188,16 @@ class Session:
                         )
                 else:
                     self.command(who, msg)
+
+        # A failed write must release the viewer's stall even if receive hangs.
+        tasks = [asyncio.create_task(send()), asyncio.create_task(receive())]
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
         except (
             WebSocketDisconnect,
+            OSError,
             TimeoutError,
             ValueError,
             RecursionError,
@@ -185,10 +206,16 @@ class Session:
             pass
         finally:
             del self.clients[who]
-            self.ready(who)
+            if who in self.stalls:
+                self.freeze()
+                del self.stalls[who]
+            self.timed_out.discard(who)
             self.cooldown.pop(who, None)
+            if not self.clients:
+                self.empty_since = time.monotonic()
             self.broadcast()
-            writer.cancel()
-            await asyncio.gather(writer, return_exceptions=True)
-            if ws.client_state.name == "CONNECTED":
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            if ws.client_state.name == ws.application_state.name == "CONNECTED":
                 await ws.close(code=1008)

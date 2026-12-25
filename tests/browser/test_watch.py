@@ -101,6 +101,38 @@ def setting(page, selector, value):
     page.wait_for_selector("#settings", state="hidden")
 
 
+def test_viewer_lifecycle(party, monkeypatch):
+    monkeypatch.setattr("lansync.sync.EMPTY_ROOM_GRACE", 1)
+    join, _ = party
+    a, b = join(), join()
+    a.get_by_text("Direct", exact=True).click()
+    playing(b, 0.5)
+    b.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
+    a.wait_for_function(
+        "document.querySelector('#connection').textContent === 'Online · 1 viewer'"
+    )
+    b.wait_for_function(
+        """() => {
+            const v = document.querySelector('video');
+            return v.paused && !v.hasAttribute('src') && v.networkState === v.NETWORK_EMPTY;
+        }""",
+        timeout=2000,
+    )
+    b.evaluate(
+        "window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))"
+    )
+    playing(b, 1)
+    a.wait_for_function(
+        "document.querySelector('#connection').textContent === 'Online · 2 viewers'"
+    )
+    b.close()
+    a.close()
+    time.sleep(2)
+    c = join()
+    c.get_by_text("Direct", exact=True).wait_for(timeout=3000)
+    assert c.locator("#player").is_hidden()
+
+
 def test_fullscreen_fit(party):
     join, _ = party
     page = join()

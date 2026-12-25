@@ -1,6 +1,6 @@
 import { state, target, send, rtt, who } from "./sync.js";
 import { $, items, time, json, report } from "./library.js";
-import { configure, bitmap, display } from "./tracks.js";
+import { configure, bitmap, display, clear } from "./tracks.js";
 import { choose } from "./stream.js";
 
 const v = document.querySelector("video");
@@ -131,6 +131,7 @@ function bind() {
     slider = $("seek");
   screen.onpointermove = screen.onpointerup = screen.onfocusin = reveal;
   v.onplay = v.onpause = reveal;
+  document.addEventListener("visibilitychange", update);
   $("gear").onclick = () => settings($("settings").hidden);
   document.addEventListener("pointerdown", (e) => {
     if (!$("settings").hidden && !e.target.closest("#settings,#gear,video"))
@@ -250,14 +251,30 @@ function bind() {
   });
 }
 document.addEventListener("DOMContentLoaded", bind);
-export async function load(id) {
+function detach() {
+  hls?.destroy();
+  hls = null;
+  v.onerror = v.onloadedmetadata = null;
+  v.pause();
+  v.removeAttribute("src");
+  v.load();
+}
+export function unload() {
+  sequence++;
   loading = true;
   waiting = 0;
   blocked = false;
+  media = null;
+  clear();
+  detach();
   $("join").hidden = true;
+}
+export async function load(id) {
+  unload();
+  const token = sequence;
   const item = items.find((m) => m.id === id);
   const info = await json("/api/info/" + id);
-  if (state.media !== id) return;
+  if (token !== sequence || state.media !== id) return;
   media = Object.assign(item, info);
   $("title").textContent = item.title;
   $("seek").max = item.duration;
@@ -284,12 +301,7 @@ async function start(force) {
   if (token !== sequence || m.id !== state.media) return;
   stats = {};
   mode = choice;
-  hls?.destroy();
-  hls = null;
-  v.onerror = null;
-  v.pause();
-  v.removeAttribute("src");
-  v.load();
+  if (hls || v.hasAttribute("src")) detach();
   function failed(reason) {
     if (token !== sequence) return;
     if (choice === "direct" && ["h264", "hevc"].includes(m.codec))
@@ -384,7 +396,15 @@ export function update() {
   if (v.playbackRate !== rate) v.playbackRate = rate;
   if (running && v.paused && !blocked && (!v.ended || t < media.duration - 0.2))
     play();
-  if (state.playing && !blocked && v.readyState < 3 && !v.ended && !v.error) {
+  const watching = !document.hidden || document.pictureInPictureElement === v;
+  if (
+    watching &&
+    state.playing &&
+    !blocked &&
+    v.readyState < 3 &&
+    !v.ended &&
+    !v.error
+  ) {
     waiting ||= performance.now();
     if (performance.now() - waiting > 1200 && !state.buffering.includes(who)) {
       send("buffer");

@@ -105,6 +105,9 @@ order, so `Episode 2` comes before `Episode 10`.
 
 Late arrivals join at the current position. If a viewer starts buffering,
 LANSync can briefly pause the group and resume when everyone is ready.
+Background tabs do not request group pauses. Leaving the page releases
+that viewer's buffering hold. If everyone leaves, LANSync keeps the session
+for 15 seconds for quick reconnects, then clears the selected video.
 
 Each HLS.js player aims to keep **24 seconds of video ahead** on the viewer's
 device. Playback starts without waiting for the buffer to fill. The browser
