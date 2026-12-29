@@ -24,13 +24,15 @@ export function send(op, value) {
 }
 export function connect(receive) {
   const label = document.getElementById("connection");
+  // Stable across socket retries, unique to this page (including cloned tabs).
+  const tab = crypto.getRandomValues(new Uint32Array(4)).join("-");
   let retry = 500,
     timer,
     ping;
   function open() {
     if (socket) return;
     const ws = (socket = new WebSocket(
-      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
+      `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?tab=${tab}`,
     ));
     let revision = -1,
       heard = now(),
@@ -64,11 +66,15 @@ export function connect(receive) {
         receive(first);
       }
     };
-    function disconnected() {
+    function disconnected(event) {
       if (socket !== ws) return;
       stop();
-      label.textContent = "Offline · reconnecting…";
       label.className = "";
+      if (event?.code === 4001) {
+        label.textContent = "Connection replaced";
+        return;
+      }
+      label.textContent = "Offline · reconnecting…";
       timer = setTimeout(open, retry);
       retry = Math.min(8000, retry * 2);
     }

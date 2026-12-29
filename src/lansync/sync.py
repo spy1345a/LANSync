@@ -7,6 +7,7 @@ from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 
 VIEWER_TIMEOUT = 10
 EMPTY_ROOM_GRACE = 15
+MAX_GROUP_PAUSE = 4
 
 
 class Session:
@@ -22,10 +23,12 @@ class Session:
         self.rev = self.counter = 0
         self.library_revision = 0
         self.clients = {}
+        self.tabs = {}
         self.stalls = {}
-        self.cooldown = {}
+        self.resume_after = 0
         self.timed_out = set()
         self.selected_at = 0
+        self.seek_revision = 0
         self.empty_since = None
 
     def position(self, now):
@@ -43,6 +46,7 @@ class Session:
             "speed": self.speed,
             "at": now,
             "revision": self.rev,
+            "seekRevision": self.seek_revision,
             "libraryRevision": self.library_revision,
             "viewers": len(self.clients),
             "buffering": list(self.stalls),
@@ -61,12 +65,18 @@ class Session:
                 queue.get_nowait()
             queue.put_nowait(state)
 
-    def ready(self, who):
+    def release(self, who):
         self.timed_out.discard(who)
         if who in self.stalls:
             self.freeze()
             del self.stalls[who]
-            self.cooldown[who] = time.monotonic() + 10
+            if not self.stalls:
+                self.resume_after = self.at + 10
+            return True
+        return False
+
+    def ready(self, who):
+        if self.release(who):
             self.broadcast()
 
     async def tick(self):
@@ -105,6 +115,7 @@ class Session:
             self.playing = True
             self.stalls.clear()
             self.timed_out.clear()
+            self.resume_after = 0
             self.selected_at = self.rev + 1
         elif (
             not self.media
@@ -120,10 +131,14 @@ class Session:
             and self.playing
             and who not in self.stalls
             and who not in self.timed_out
-            and self.cooldown.get(who, 0) < time.monotonic()
+            and msg.get("revision", self.rev) >= self.seek_revision
+            and self.resume_after < time.monotonic()
         ):
             self.freeze()
-            self.stalls[who] = self.at + 12
+            # All viewers share one deadline. Late reports cannot extend it.
+            self.stalls[who] = min(
+                self.stalls.values(), default=self.at + MAX_GROUP_PAUSE
+            )
         elif op in ("play", "pause"):
             self.freeze()
             self.playing = op == "play"
@@ -141,6 +156,7 @@ class Session:
             if op == "seek":
                 self.base = min(value, self.duration)
                 self.stalls.clear()
+                self.seek_revision = self.rev + 1
             elif value in (0.5, 0.75, 1, 1.25, 1.5, 2):
                 self.speed = value
             else:
@@ -156,19 +172,31 @@ class Session:
             return
         await ws.accept()
         self.empty_since = None
+        tab = ws.query_params.get("tab")
+        if tab and len(tab) > 64:
+            tab = None
         self.counter += 1
         who = self.counter
+        if tab:
+            old = self.tabs.get(tab)
+            if old is not None:
+                previous = self.clients.pop(old)
+                self.release(old)
+                while not previous.empty():
+                    previous.get_nowait()
+                previous.put_nowait(None)
+            self.tabs[tab] = who
         out = self.clients[who] = asyncio.Queue(12)
         self.broadcast()
 
         async def send():
-            while True:
-                await asyncio.wait_for(ws.send_json(await out.get()), 5)
+            while (message := await out.get()) is not None:
+                await asyncio.wait_for(ws.send_json(message), 5)
 
         async def receive():
             while True:
                 event = await asyncio.wait_for(ws.receive(), VIEWER_TIMEOUT)
-                if event["type"] == "websocket.disconnect":
+                if who not in self.clients or event["type"] == "websocket.disconnect":
                     break
                 raw = event.get("text", "")
                 if not raw or len(raw) > 2048:
@@ -205,17 +233,17 @@ class Session:
         ):
             pass
         finally:
-            del self.clients[who]
-            if who in self.stalls:
-                self.freeze()
-                del self.stalls[who]
-            self.timed_out.discard(who)
-            self.cooldown.pop(who, None)
-            if not self.clients:
-                self.empty_since = time.monotonic()
-            self.broadcast()
+            replaced = who not in self.clients
+            if not replaced:
+                del self.clients[who]
+                if tab:
+                    del self.tabs[tab]
+                self.release(who)
+                if not self.clients:
+                    self.empty_since = time.monotonic()
+                self.broadcast()
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             if ws.client_state.name == ws.application_state.name == "CONNECTED":
-                await ws.close(code=1008)
+                await ws.close(code=4001 if replaced else 1008)
