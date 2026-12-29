@@ -10,6 +10,16 @@ folder and share a link over Wi-Fi, Ethernet, or a private VPN. Everyone can
 pause, seek, or pick the next video. Each viewer chooses their own audio and
 subtitles.
 
+> [!IMPORTANT]
+> **Use LANSync only on your own device or on trusted private networks.**
+> Do not expose the server directly to the public internet. LANSync has no
+> login and provides no built-in SSL/TLS or other encryption for video streams
+> or playback commands. Anyone who can reach the server can control playback
+> and save the media they receive.
+>
+> For remote viewing, use a private VPN such as WireGuard or Tailscale.
+> A future release may add HTTPS support using a self-signed certificate.
+
 [Quick start](#quick-start) · [Installation](#installation) · [Playback](#playback) · [Hardware acceleration](#hardware-acceleration) · [CLI options](#cli-options)
 
 ## Quick start
@@ -27,12 +37,6 @@ lansync
 3. **Pick a video.** Select a thumbnail to start playback for everyone. If the browser blocks autoplay, click **Join Playback**.
 
 Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal to stop the server.
-
-> [!IMPORTANT]
-> Use LANSync on a trusted private network. Anyone who can reach the server
-> can control playback and save the media they receive. There’s no login,
-> and HTTP is unencrypted. For remote viewing, use a private VPN such as
-> WireGuard or Tailscale.
 
 ## Installation
 
