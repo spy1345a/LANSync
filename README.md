@@ -116,9 +116,8 @@ in sync. Direct files and native HLS use the browser's own buffering policy.
 Check **Stream information → Buffered ahead** for the actual amount available.
 High bitrates, device memory limits and network speed can reduce it.
 
-Tap the video to show the playback buttons. Use the left and right buttons
-to rewind or advance 10 seconds for everyone, or the center button to pause
-and resume. Tap outside the buttons to dismiss them.
+Tap the video to show the center play/pause button. Use it to pause or
+resume playback for everyone. Tap outside the button to dismiss it.
 
 With a mouse, move the pointer to reveal the controls. Double-click the
 video for fullscreen. If the browser blocks fullscreen, the player fills

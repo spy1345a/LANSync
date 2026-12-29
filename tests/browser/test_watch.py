@@ -131,13 +131,6 @@ def test_touch_playback_overlay(party):
     page.tap("#touch-play")
     peer.wait_for_function("document.querySelector('video').paused")
     start = position(peer)
-    for button, delta in [("#forward", 10), ("#rewind", 0)]:
-        page.tap(button)
-        peer.wait_for_function(
-            "t => Math.abs(document.querySelector('video').currentTime - t) < 0.4",
-            arg=start + delta,
-            timeout=3000,
-        )
     page.tap("#touch-play")
     playing(peer, start + 0.3)
     page.wait_for_selector("#screen.idle", timeout=5000)
