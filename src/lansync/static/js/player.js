@@ -155,8 +155,6 @@ function bind() {
   });
   $("join").onclick = play;
   $("play").onclick = $("touch-play").onclick = toggle;
-  $("rewind").onclick = () => seek(target() - 10);
-  $("forward").onclick = () => seek(target() + 10);
   const overlay = $("touch-controls");
   let clickTimer, touch, showOverlay;
   v.onpointerdown = (e) => {

@@ -150,32 +150,21 @@ video {
   top: 45%;
   left: 50%;
   transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  gap: clamp(20px, 8vw, 80px);
   pointer-events: none;
 }
 #touch-controls button {
-  width: clamp(44px, 11vw, 60px);
+  width: clamp(54px, 14vw, 76px);
   aspect-ratio: 1;
   border: none;
   border-radius: 50%;
   background: #000a;
   color: white;
-  padding: 9px;
+  padding: 12px;
   touch-action: manipulation;
   pointer-events: auto;
 }
-#touch-controls #touch-play {
-  width: clamp(54px, 14vw, 76px);
-  padding: 12px;
-}
 #touch-controls button:active {
   background: #555c;
-}
-#touch-controls text {
-  text-anchor: middle;
-  font: bold 12px sans-serif;
 }
 #screen:has(#join:not([hidden])) #touch-controls {
   display: none;
