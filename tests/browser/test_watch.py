@@ -229,12 +229,12 @@ def test_hot_add(party, tmp_path):
     card = b.get_by_text("Incoming", exact=True)
     card.wait_for(timeout=8000)
     assert b.input_value("#search") == "Incoming"
-    assert a.locator("#title").inner_text() == "Direct"
+    assert a.locator("#grid .active b").text_content() == "Direct"
     assert position(a) > 2
     a.get_by_text("Incoming", exact=True).wait_for(state="attached", timeout=3000)
     card.click()
     for page in (a, b):
-        page.locator("#title", has_text="Incoming").wait_for()
+        page.locator("#grid .active b", has_text="Incoming").wait_for(state="attached")
         playing(page, 0.5)
 
 
@@ -334,9 +334,8 @@ def test_party(party):
     b.click("#back")
     b.get_by_text("Remux", exact=True).click()
     for page in (a, b, c):
-        page.wait_for_function("document.querySelector('#title').textContent==='Remux'")
+        page.locator("#info", has_text="Video remux").wait_for(state="attached")
         playing(page, 1)
-        assert "Video remux" in page.locator("#info").text_content()
     setting(b, "#audio", "1")
     setting(b, "#subs", "0")
     b.wait_for_function("document.querySelector('track')?.readyState===2")
@@ -347,7 +346,7 @@ def test_party(party):
         assert page.locator("video").evaluate("v=>v.webkitAudioDecodedByteCount>0")
     a.click("#back")
     a.get_by_text("Transcode", exact=True).click()
-    b.wait_for_function("document.querySelector('#title').textContent==='Transcode'")
+    b.locator("#info", has_text="Mode: Transcode").wait_for(state="attached")
     playing(b, 1)
     a.locator("#seek").evaluate("s=>{s.value=13;s.dispatchEvent(new Event('change'))}")
     playing(c, 14)
