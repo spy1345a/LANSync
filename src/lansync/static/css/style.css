@@ -53,11 +53,6 @@ main {
   max-width: 1560px;
   margin: 20px auto;
 }
-h1 {
-  font-size: 22px;
-  margin: 8px 0;
-  overflow-wrap: anywhere;
-}
 button,
 input,
 select,
@@ -150,6 +145,30 @@ video {
   transform: translate(-50%, -50%);
   z-index: 5;
 }
+#touch-controls:not([hidden]) {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#touch-controls button {
+  width: clamp(54px, 14vw, 76px);
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 50%;
+  background: #000a;
+  color: white;
+  padding: 12px;
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+#touch-controls button:active {
+  background: #555c;
+}
+#screen:has(#join:not([hidden])) #touch-controls {
+  display: none;
+}
 #screen.expanded {
   position: fixed;
   inset: 0;
@@ -189,15 +208,38 @@ html:has(#screen.expanded) {
   white-space: nowrap;
   pointer-events: none;
 }
-#controls,
-#status {
+#player-heading {
   position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  color: white;
+  pointer-events: none;
+}
+#controls,
+#touch-controls,
+#title {
   transition: opacity 0.2s;
+}
+#title {
+  flex: 1;
+  margin: 0;
+  font-size: clamp(15px, 2vw, 22px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow:
+    0 1px 4px black,
+    0 0 8px black;
+}
+#controls {
+  position: absolute;
   pointer-events: none;
 }
 #status {
-  left: 14px;
-  top: 14px;
+  flex: none;
   font-size: 13px;
   padding: 5px 11px;
   border-radius: 20px;
@@ -221,10 +263,11 @@ html:has(#screen.expanded) {
   background: linear-gradient(transparent, #000b 72%, #000d);
   color: white;
 }
-#screen.idle:not(:has(:focus-visible)) #controls {
+#screen.idle:not(:has(:focus-visible)) :is(#controls, #touch-controls, #title) {
   opacity: 0;
 }
-#screen.idle:not(:has(:focus-visible)) :is(#toolbar, #timeline) {
+#screen.idle:not(:has(:focus-visible))
+  :is(#toolbar, #timeline, #touch-controls button) {
   pointer-events: none;
 }
 #screen.idle:not(:has(:focus-visible)) video {
@@ -254,15 +297,15 @@ html:has(#screen.expanded) {
   opacity: 0.45;
   cursor: default;
 }
-#toolbar svg {
+:is(#toolbar, #touch-controls) svg {
   display: block;
   width: 100%;
 }
-#toolbar svg:not([fill]) {
+:is(#toolbar, #touch-controls) svg:not([fill]) {
   fill: currentColor;
 }
-#toolbar button.active .off,
-#toolbar button:not(.active) .on {
+#screen button.active .off,
+#screen button:not(.active) .on {
   display: none;
 }
 #captions[aria-pressed="true"] svg {
@@ -353,6 +396,7 @@ html:has(#screen.expanded) {
   main:has(#player:not([hidden])) {
     width: 100%;
   }
+  #player > .row,
   #details {
     margin: 0 4%;
   }
@@ -381,9 +425,10 @@ html:has(#screen.expanded) {
     bottom: 48px;
     max-height: calc(100% - 54px);
   }
+  #player-heading {
+    padding: 6px;
+  }
   #status {
-    top: 6px;
-    left: 6px;
     font-size: 11px;
   }
 }
@@ -409,7 +454,8 @@ html:has(#screen.expanded) {
 }
 @media (prefers-reduced-motion: reduce) {
   #controls,
-  #status {
+  #touch-controls,
+  #title {
     transition: none;
   }
 }

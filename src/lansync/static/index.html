@@ -40,6 +40,14 @@
             <video playsinline preload="auto"></video
             ><button id="join" hidden>Join Playback</button>
           </div>
+          <div id="touch-controls" role="group" aria-label="Playback" hidden>
+            <button id="touch-play" aria-label="Play">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path class="off" d="M6 3v18l14-9z" />
+                <path class="on" d="M5 4h5v16H5zm9 0h5v16h-5z" />
+              </svg>
+            </button>
+          </div>
           <div id="controls">
             <div id="timeline">
               <output id="preview" hidden></output>
@@ -193,7 +201,10 @@
               >Text <input type="color" id="color" value="#ffffff"
             /></label>
           </div>
-          <span role="status" id="status"></span>
+          <div id="player-heading">
+            <h1 id="title"></h1>
+            <span role="status" id="status"></span>
+          </div>
           <output id="fit-feedback" hidden></output>
         </div>
         <details id="details">

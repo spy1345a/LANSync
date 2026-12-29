@@ -10,7 +10,6 @@ from playwright.sync_api import sync_playwright
 
 from lansync.hardware.capabilities import Device, Hardware
 from lansync.server import create_app
-from lansync.tls import certificate
 
 
 @pytest.fixture
@@ -32,12 +31,9 @@ Dialogue: 0,0:00:00.00,0:00:23.00,Default,,0,0,0,,Watch
 """)
     hw = Hardware([Device("vaapi", "/missing", encode={"h264"})])
     app = create_app(tmp_path, hw)
-    pem, _ = certificate(tmp_path / ".lansync", ["127.0.0.1"])
     with socket.create_server(("127.0.0.1", 0)) as sock:
         server = uvicorn.Server(
-            uvicorn.Config(
-                app, access_log=False, log_level="error", ssl_certfile=str(pem)
-            )
+            uvicorn.Config(app, access_log=False, log_level="error")
         )
         thread = threading.Thread(
             target=server.run, kwargs={"sockets": [sock]}, daemon=True
@@ -48,8 +44,8 @@ Dialogue: 0,0:00:00.00,0:00:23.00,Default,,0,0,0,,Watch
                 args=["--autoplay-policy=no-user-gesture-required"]
             )
 
-            def join():
-                page = browser.new_context(ignore_https_errors=True).new_page()
+            def join(**options):
+                page = browser.new_context(**options).new_page()
                 page.add_init_script(
                     "window.WebSocket=class extends WebSocket{constructor(...args){super(...args);window.socket=this}}"
                 )
@@ -62,7 +58,7 @@ Dialogue: 0,0:00:00.00,0:00:23.00,Default,,0,0,0,,Watch
                     "response",
                     lambda r: print(r.url, r.status) if r.status >= 400 else None,
                 )
-                page.goto("https://127.0.0.1:" + str(sock.getsockname()[1]))
+                page.goto("http://127.0.0.1:" + str(sock.getsockname()[1]))
                 page.wait_for_selector(".online")
                 return page
 
@@ -105,6 +101,46 @@ def setting(page, selector, value):
     page.wait_for_selector("#settings", state="hidden")
 
 
+def test_edge_taps_do_not_seek(party):
+    join, _ = party
+    page, peer = join(has_touch=True), join()
+    page.get_by_text("Direct", exact=True).click()
+    playing(peer, 0.5)
+    page.click("#play")
+    peer.wait_for_function("document.querySelector('video').paused")
+    start = position(peer)
+    box = page.locator("video").bounding_box()
+    for side in (0.9, 0.1):
+        for _ in range(2):
+            page.touchscreen.tap(
+                box["x"] + box["width"] * side, box["y"] + box["height"] / 2
+            )
+    page.wait_for_timeout(400)
+    assert position(peer) == pytest.approx(start, abs=0.4)
+    assert peer.locator("video").evaluate("v => v.paused")
+    assert not page.locator("#screen.expanded").count()
+
+
+def test_touch_playback_overlay(party):
+    join, _ = party
+    page = join(has_touch=True, viewport={"width": 390, "height": 844})
+    peer = join()
+    page.get_by_text("Direct", exact=True).click()
+    playing(peer, 0.5)
+    page.tap("video")
+    page.tap("#touch-play")
+    peer.wait_for_function("document.querySelector('video').paused")
+    start = position(peer)
+    page.tap("#touch-play")
+    playing(peer, start + 0.3)
+    page.wait_for_selector("#screen.idle", timeout=5000)
+    page.tap("video")
+    page.tap("#touch-play")
+    peer.wait_for_function("document.querySelector('video').paused")
+    page.tap("video", position={"x": 15, "y": 70})
+    assert page.locator("#touch-controls").is_hidden()
+
+
 def test_viewer_lifecycle(party, monkeypatch):
     monkeypatch.setattr("lansync.sync.EMPTY_ROOM_GRACE", 1)
     join, _ = party
@@ -143,6 +179,13 @@ def test_fullscreen_fit(party):
     page.get_by_text("Direct", exact=True).click()
     playing(page, 0.5)
     video = page.locator("video")
+    page.evaluate(
+        """() => {
+          window.rotations = [];
+          screen.orientation.lock = async mode => rotations.push(mode);
+          screen.orientation.unlock = () => rotations.push('unlock');
+        }"""
+    )
     for width, height in [(1920, 810), (390, 844), (800, 600), (844, 390)]:
         page.set_viewport_size({"width": width, "height": height})
         page.dblclick("video")
@@ -160,6 +203,8 @@ def test_fullscreen_fit(party):
             page.keyboard.press("a")
         page.keyboard.press("f")
         page.wait_for_function("!document.fullscreenElement")
+        page.wait_for_function("rotations.at(-1) === 'unlock'")
+        assert page.evaluate("rotations.splice(0)") == ["landscape", "unlock"]
     setting(page, "#fit", "cover")
     page.reload()
     playing(page, 0.5)
@@ -233,12 +278,12 @@ def test_hot_add(party, tmp_path):
     card = b.get_by_text("Incoming", exact=True)
     card.wait_for(timeout=8000)
     assert b.input_value("#search") == "Incoming"
-    assert a.locator("#grid .active b").text_content() == "Direct"
+    assert a.locator("#title").inner_text() == "Direct"
     assert position(a) > 2
     a.get_by_text("Incoming", exact=True).wait_for(state="attached", timeout=3000)
     card.click()
     for page in (a, b):
-        page.locator("#grid .active b", has_text="Incoming").wait_for(state="attached")
+        page.locator("#title", has_text="Incoming").wait_for()
         playing(page, 0.5)
 
 
@@ -338,8 +383,9 @@ def test_party(party):
     b.click("#back")
     b.get_by_text("Remux", exact=True).click()
     for page in (a, b, c):
-        page.locator("#info", has_text="Video remux").wait_for(state="attached")
+        page.wait_for_function("document.querySelector('#title').textContent==='Remux'")
         playing(page, 1)
+        assert "Video remux" in page.locator("#info").text_content()
     setting(b, "#audio", "1")
     setting(b, "#subs", "0")
     b.wait_for_function("document.querySelector('track')?.readyState===2")
@@ -350,7 +396,7 @@ def test_party(party):
         assert page.locator("video").evaluate("v=>v.webkitAudioDecodedByteCount>0")
     a.click("#back")
     a.get_by_text("Transcode", exact=True).click()
-    b.locator("#info", has_text="Mode: Transcode").wait_for(state="attached")
+    b.wait_for_function("document.querySelector('#title').textContent==='Transcode'")
     playing(b, 1)
     a.locator("#seek").evaluate("s=>{s.value=13;s.dispatchEvent(new Event('change'))}")
     playing(c, 14)

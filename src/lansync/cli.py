@@ -1,13 +1,12 @@
 import argparse
 import shutil
 import socket
-import ssl
 from pathlib import Path
 
 import uvicorn
 
 from . import __version__
-from .network import addresses, endpoints
+from .network import addresses
 
 
 def options(args=None):
@@ -23,14 +22,7 @@ def options(args=None):
     )
     paths.add_argument("--file", type=Path, help="serve a single video")
     p.add_argument(
-        "--port", type=int, default=8000, help="web and WebSocket port (8000)"
-    )
-    p.add_argument(
-        "--https",
-        type=str.lower,
-        choices=("true", "false"),
-        default="true",
-        help="use self-signed HTTPS and secure WebSockets (default: true)",
+        "--port", type=int, default=8000, help="HTTP and WebSocket port (8000)"
     )
     p.add_argument(
         "--host", default="0.0.0.0", help="bind address (all IPv4 interfaces)"
@@ -61,7 +53,6 @@ def options(args=None):
     )
     p.add_argument("--version", action="version", version=f"LANSync {__version__}")
     o = p.parse_args(args)
-    o.https = o.https == "true"
     if o.gpu_device == "auto":
         o.gpu_device = None
     if not 1 <= o.port <= 65535 or o.max_transcodes < 1:
@@ -100,26 +91,7 @@ def main():
             print(
                 f"Media: {o.root}\nVideos found: {len(app.state.library.items)}\nPort: {o.port}"
             )
-            interfaces = list(endpoints(o.host))
-            pem = None
-            if o.https:
-                from .tls import certificate
-
-                hosts = [host for _, host in interfaces]
-                hosts.append(sock.getsockname()[0])
-                try:
-                    pem, fingerprint = certificate(Path.home() / ".lansync", hosts)
-                except (OSError, ValueError) as exc:
-                    raise SystemExit(
-                        f"Cannot prepare HTTPS certificate: {exc}"
-                    ) from exc
-                print(
-                    "Self-signed HTTPS: verify the certificate in your browser.\n"
-                    f"SHA-256 fingerprint: {fingerprint}"
-                )
-            else:
-                print("HTTPS disabled: video and playback controls are unencrypted.")
-            print(*addresses(interfaces, o.port, o.https), sep="\n")
+            print(*addresses(o.host, o.port), sep="\n")
             print(
                 "Trusted networks only: all connected viewers have equal playback control.\nPress Ctrl+C to stop.",
                 flush=True,
@@ -127,7 +99,6 @@ def main():
             uvicorn.Server(
                 uvicorn.Config(
                     app,
-                    ssl_certfile=str(pem) if pem else None,
                     ws_max_size=2048,
                     ws_max_queue=16,
                     timeout_graceful_shutdown=4,
@@ -135,8 +106,6 @@ def main():
                     access_log=False,
                 )
             ).run(sockets=[sock])
-    except ssl.SSLError as exc:
-        raise SystemExit(f"Cannot start HTTPS: {exc}") from exc
     except OSError as exc:
         raise SystemExit(
             f"Cannot serve {o.host}:{o.port}: {exc}. Try another --port."
