@@ -101,7 +101,7 @@ def setting(page, selector, value):
     page.wait_for_selector("#settings", state="hidden")
 
 
-def test_touch_seek(party):
+def test_edge_taps_do_not_seek(party):
     join, _ = party
     page, peer = join(has_touch=True), join()
     page.get_by_text("Direct", exact=True).click()
@@ -110,18 +110,13 @@ def test_touch_seek(party):
     peer.wait_for_function("document.querySelector('video').paused")
     start = position(peer)
     box = page.locator("video").bounding_box()
-    for side, count, delta in [(0.8, 3, 20), (0.2, 2, 10)]:
-        for _ in range(count):
+    for side in (0.9, 0.1):
+        for _ in range(2):
             page.touchscreen.tap(
                 box["x"] + box["width"] * side, box["y"] + box["height"] / 2
             )
-        peer.wait_for_function(
-            "t => Math.abs(document.querySelector('video').currentTime - t) < 0.4",
-            arg=start + delta,
-            timeout=3000,
-        )
-        assert page.locator("#seek-feedback").is_visible()
-    page.wait_for_selector("#seek-feedback", state="hidden")
+    page.wait_for_timeout(400)
+    assert position(peer) == pytest.approx(start, abs=0.4)
     assert peer.locator("video").evaluate("v => v.paused")
     assert not page.locator("#screen.expanded").count()
 

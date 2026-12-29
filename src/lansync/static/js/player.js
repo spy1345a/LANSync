@@ -154,50 +154,14 @@ function bind() {
   });
   $("join").onclick = play;
   $("play").onclick = toggle;
-  let clickTimer, waking, touch, tap, feedbackTimer;
+  let clickTimer, touch;
   v.onpointerdown = (e) => {
     touch = e.pointerType === "touch";
-    waking = e.pointerType !== "mouse" && screen.classList.contains("idle");
   };
   v.onclick = (e) => {
     clearTimeout(clickTimer);
     if (!$("settings").hidden) return settings(false);
-    if (touch) {
-      const rect = v.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width;
-      const side = x < 0.4 ? -1 : x > 0.6 ? 1 : 0;
-      const now = performance.now();
-      if (
-        tap &&
-        tap.media === media &&
-        tap.side === side &&
-        now - tap.at < 320
-      ) {
-        if (!side) {
-          tap = null;
-          return fullscreen();
-        }
-        tap.at = now;
-        tap.seconds += 10;
-        tap.position = Math.max(
-          0,
-          Math.min(media.duration, (tap.position ?? target()) + side * 10),
-        );
-        seek(tap.position);
-        const feedback = $("seek-feedback");
-        feedback.textContent = `${side > 0 ? "+" : "−"}${tap.seconds} s`;
-        feedback.style.left = side > 0 ? "78%" : "22%";
-        feedback.hidden = false;
-        clearTimeout(feedbackTimer);
-        feedbackTimer = setTimeout(() => (feedback.hidden = true), 700);
-        return;
-      }
-      tap = { side, at: now, media, seconds: 0 };
-      if (!waking) clickTimer = setTimeout(toggle, 320);
-      return;
-    }
-    tap = null;
-    if (waking) return reveal();
+    if (touch) return reveal();
     if (e.detail === 2) fullscreen();
     else clickTimer = setTimeout(toggle, 260);
   };
