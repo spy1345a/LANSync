@@ -136,6 +136,7 @@ function reveal() {
   }, 3000);
 }
 function settings(open) {
+  if (open) $("touch-controls").hidden = true;
   $("settings").hidden = !open;
   $("gear").setAttribute("aria-expanded", open);
   reveal();
@@ -153,14 +154,19 @@ function bind() {
       settings(false);
   });
   $("join").onclick = play;
-  $("play").onclick = toggle;
-  let clickTimer, touch;
+  $("play").onclick = $("touch-play").onclick = toggle;
+  $("rewind").onclick = () => seek(target() - 10);
+  $("forward").onclick = () => seek(target() + 10);
+  const overlay = $("touch-controls");
+  let clickTimer, touch, showOverlay;
   v.onpointerdown = (e) => {
     touch = e.pointerType === "touch";
+    showOverlay = overlay.hidden || screen.classList.contains("idle");
   };
   v.onclick = (e) => {
     clearTimeout(clickTimer);
     if (!$("settings").hidden) return settings(false);
+    overlay.hidden = !touch || !showOverlay;
     if (touch) return reveal();
     if (e.detail === 2) fullscreen();
     else clickTimer = setTimeout(toggle, 260);
@@ -275,6 +281,7 @@ function detach() {
   v.load();
 }
 export function unload() {
+  $("touch-controls").hidden = true;
   sequence++;
   loading = true;
   waiting = 0;
@@ -394,6 +401,7 @@ export function update() {
   const ahead = Math.max(0, buffered - v.currentTime);
   slider.style.setProperty("--buffer", `${(100 * buffered) / media.duration}%`);
   icon("play", state.playing, state.playing ? "Pause" : "Play", "K");
+  icon("touch-play", state.playing, state.playing ? "Pause" : "Play", "K");
   $("speed").value = state.speed;
   const stall = state.buffering.length > 0;
   const running = state.playing && !stall;

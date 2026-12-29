@@ -145,6 +145,41 @@ video {
   transform: translate(-50%, -50%);
   z-index: 5;
 }
+#touch-controls:not([hidden]) {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 8vw, 80px);
+  pointer-events: none;
+}
+#touch-controls button {
+  width: clamp(44px, 11vw, 60px);
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 50%;
+  background: #000a;
+  color: white;
+  padding: 9px;
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+#touch-controls #touch-play {
+  width: clamp(54px, 14vw, 76px);
+  padding: 12px;
+}
+#touch-controls button:active {
+  background: #555c;
+}
+#touch-controls text {
+  text-anchor: middle;
+  font: bold 12px sans-serif;
+}
+#screen:has(#join:not([hidden])) #touch-controls {
+  display: none;
+}
 #screen.expanded {
   position: fixed;
   inset: 0;
@@ -195,6 +230,7 @@ html:has(#screen.expanded) {
   pointer-events: none;
 }
 #controls,
+#touch-controls,
 #title {
   transition: opacity 0.2s;
 }
@@ -238,10 +274,11 @@ html:has(#screen.expanded) {
   background: linear-gradient(transparent, #000b 72%, #000d);
   color: white;
 }
-#screen.idle:not(:has(:focus-visible)) :is(#controls, #title) {
+#screen.idle:not(:has(:focus-visible)) :is(#controls, #touch-controls, #title) {
   opacity: 0;
 }
-#screen.idle:not(:has(:focus-visible)) :is(#toolbar, #timeline) {
+#screen.idle:not(:has(:focus-visible))
+  :is(#toolbar, #timeline, #touch-controls button) {
   pointer-events: none;
 }
 #screen.idle:not(:has(:focus-visible)) video {
@@ -271,15 +308,15 @@ html:has(#screen.expanded) {
   opacity: 0.45;
   cursor: default;
 }
-#toolbar svg {
+:is(#toolbar, #touch-controls) svg {
   display: block;
   width: 100%;
 }
-#toolbar svg:not([fill]) {
+:is(#toolbar, #touch-controls) svg:not([fill]) {
   fill: currentColor;
 }
-#toolbar button.active .off,
-#toolbar button:not(.active) .on {
+#screen button.active .off,
+#screen button:not(.active) .on {
   display: none;
 }
 #captions[aria-pressed="true"] svg {
@@ -428,6 +465,7 @@ html:has(#screen.expanded) {
 }
 @media (prefers-reduced-motion: reduce) {
   #controls,
+  #touch-controls,
   #title {
     transition: none;
   }

@@ -121,6 +121,33 @@ def test_edge_taps_do_not_seek(party):
     assert not page.locator("#screen.expanded").count()
 
 
+def test_touch_playback_overlay(party):
+    join, _ = party
+    page = join(has_touch=True, viewport={"width": 390, "height": 844})
+    peer = join()
+    page.get_by_text("Direct", exact=True).click()
+    playing(peer, 0.5)
+    page.tap("video")
+    page.tap("#touch-play")
+    peer.wait_for_function("document.querySelector('video').paused")
+    start = position(peer)
+    for button, delta in [("#forward", 10), ("#rewind", 0)]:
+        page.tap(button)
+        peer.wait_for_function(
+            "t => Math.abs(document.querySelector('video').currentTime - t) < 0.4",
+            arg=start + delta,
+            timeout=3000,
+        )
+    page.tap("#touch-play")
+    playing(peer, start + 0.3)
+    page.wait_for_selector("#screen.idle", timeout=5000)
+    page.tap("video")
+    page.tap("#touch-play")
+    peer.wait_for_function("document.querySelector('video').paused")
+    page.tap("video", position={"x": 15, "y": 70})
+    assert page.locator("#touch-controls").is_hidden()
+
+
 def test_viewer_lifecycle(party, monkeypatch):
     monkeypatch.setattr("lansync.sync.EMPTY_ROOM_GRACE", 1)
     join, _ = party
