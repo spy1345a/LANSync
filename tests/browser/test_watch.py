@@ -164,6 +164,13 @@ def test_fullscreen_fit(party):
     page.get_by_text("Direct", exact=True).click()
     playing(page, 0.5)
     video = page.locator("video")
+    page.evaluate(
+        """() => {
+          window.rotations = [];
+          screen.orientation.lock = async mode => rotations.push(mode);
+          screen.orientation.unlock = () => rotations.push('unlock');
+        }"""
+    )
     for width, height in [(1920, 810), (390, 844), (800, 600), (844, 390)]:
         page.set_viewport_size({"width": width, "height": height})
         page.dblclick("video")
@@ -181,6 +188,8 @@ def test_fullscreen_fit(party):
             page.keyboard.press("a")
         page.keyboard.press("f")
         page.wait_for_function("!document.fullscreenElement")
+        page.wait_for_function("rotations.at(-1) === 'unlock'")
+        assert page.evaluate("rotations.splice(0)") == ["landscape", "unlock"]
     setting(page, "#fit", "cover")
     page.reload()
     playing(page, 0.5)

@@ -122,7 +122,9 @@ Double-tap the center to toggle fullscreen.
 
 Move the pointer or tap the video to reveal the controls. Double-click the
 video for fullscreen. If the browser blocks fullscreen, the player fills
-the browser window instead. Use **Settings** (gear) to change playback speed,
+the browser window instead. On supported devices, fullscreen requests landscape
+orientation and releases the lock on exit.
+Use **Settings** (gear) to change playback speed,
 choose audio and subtitle tracks, or adjust subtitle timing and appearance.
 
 **Settings → Video fit** is saved on your device. **Fit** shows the whole
