@@ -282,7 +282,6 @@ export async function load(id) {
   const info = await json("/api/info/" + id);
   if (token !== sequence || state.media !== id) return;
   media = Object.assign(item, info);
-  $("title").textContent = item.title;
   $("seek").max = item.duration;
   $("total").textContent = time(item.duration);
   configure(media, () => start().catch(report));

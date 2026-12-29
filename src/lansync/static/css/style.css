@@ -353,7 +353,6 @@ html:has(#screen.expanded) {
   main:has(#player:not([hidden])) {
     width: 100%;
   }
-  #player > .row,
   #details {
     margin: 0 4%;
   }
