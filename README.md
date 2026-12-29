@@ -116,6 +116,10 @@ in sync. Direct files and native HLS use the browser's own buffering policy.
 Check **Stream information → Buffered ahead** for the actual amount available.
 High bitrates, device memory limits and network speed can reduce it.
 
+On touchscreens, double-tap the left or right side to rewind or advance
+10 seconds for everyone. Keep tapping for another 10 seconds per tap.
+Double-tap the center to toggle fullscreen.
+
 Move the pointer or tap the video to reveal the controls. Double-click the
 video for fullscreen. If the browser blocks fullscreen, the player fills
 the browser window instead. Use **Settings** (gear) to change playback speed,
