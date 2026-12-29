@@ -10,6 +10,7 @@ from playwright.sync_api import sync_playwright
 
 from lansync.hardware.capabilities import Device, Hardware
 from lansync.server import create_app
+from lansync.tls import certificate
 
 
 @pytest.fixture
@@ -31,9 +32,12 @@ Dialogue: 0,0:00:00.00,0:00:23.00,Default,,0,0,0,,Watch
 """)
     hw = Hardware([Device("vaapi", "/missing", encode={"h264"})])
     app = create_app(tmp_path, hw)
+    pem, _ = certificate(tmp_path / ".lansync", ["127.0.0.1"])
     with socket.create_server(("127.0.0.1", 0)) as sock:
         server = uvicorn.Server(
-            uvicorn.Config(app, access_log=False, log_level="error")
+            uvicorn.Config(
+                app, access_log=False, log_level="error", ssl_certfile=str(pem)
+            )
         )
         thread = threading.Thread(
             target=server.run, kwargs={"sockets": [sock]}, daemon=True
@@ -45,7 +49,7 @@ Dialogue: 0,0:00:00.00,0:00:23.00,Default,,0,0,0,,Watch
             )
 
             def join():
-                page = browser.new_context().new_page()
+                page = browser.new_context(ignore_https_errors=True).new_page()
                 page.add_init_script(
                     "window.WebSocket=class extends WebSocket{constructor(...args){super(...args);window.socket=this}}"
                 )
@@ -58,7 +62,7 @@ Dialogue: 0,0:00:00.00,0:00:23.00,Default,,0,0,0,,Watch
                     "response",
                     lambda r: print(r.url, r.status) if r.status >= 400 else None,
                 )
-                page.goto("http://127.0.0.1:" + str(sock.getsockname()[1]))
+                page.goto("https://127.0.0.1:" + str(sock.getsockname()[1]))
                 page.wait_for_selector(".online")
                 return page
 
