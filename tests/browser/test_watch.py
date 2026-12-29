@@ -44,8 +44,8 @@ Dialogue: 0,0:00:00.00,0:00:23.00,Default,,0,0,0,,Watch
                 args=["--autoplay-policy=no-user-gesture-required"]
             )
 
-            def join(**options):
-                page = browser.new_context(**options).new_page()
+            def join():
+                page = browser.new_context().new_page()
                 page.add_init_script(
                     "window.WebSocket=class extends WebSocket{constructor(...args){super(...args);window.socket=this}}"
                 )
@@ -101,46 +101,6 @@ def setting(page, selector, value):
     page.wait_for_selector("#settings", state="hidden")
 
 
-def test_edge_taps_do_not_seek(party):
-    join, _ = party
-    page, peer = join(has_touch=True), join()
-    page.get_by_text("Direct", exact=True).click()
-    playing(peer, 0.5)
-    page.click("#play")
-    peer.wait_for_function("document.querySelector('video').paused")
-    start = position(peer)
-    box = page.locator("video").bounding_box()
-    for side in (0.9, 0.1):
-        for _ in range(2):
-            page.touchscreen.tap(
-                box["x"] + box["width"] * side, box["y"] + box["height"] / 2
-            )
-    page.wait_for_timeout(400)
-    assert position(peer) == pytest.approx(start, abs=0.4)
-    assert peer.locator("video").evaluate("v => v.paused")
-    assert not page.locator("#screen.expanded").count()
-
-
-def test_touch_playback_overlay(party):
-    join, _ = party
-    page = join(has_touch=True, viewport={"width": 390, "height": 844})
-    peer = join()
-    page.get_by_text("Direct", exact=True).click()
-    playing(peer, 0.5)
-    page.tap("video")
-    page.tap("#touch-play")
-    peer.wait_for_function("document.querySelector('video').paused")
-    start = position(peer)
-    page.tap("#touch-play")
-    playing(peer, start + 0.3)
-    page.wait_for_selector("#screen.idle", timeout=5000)
-    page.tap("video")
-    page.tap("#touch-play")
-    peer.wait_for_function("document.querySelector('video').paused")
-    page.tap("video", position={"x": 15, "y": 70})
-    assert page.locator("#touch-controls").is_hidden()
-
-
 def test_viewer_lifecycle(party, monkeypatch):
     monkeypatch.setattr("lansync.sync.EMPTY_ROOM_GRACE", 1)
     join, _ = party
@@ -179,13 +139,6 @@ def test_fullscreen_fit(party):
     page.get_by_text("Direct", exact=True).click()
     playing(page, 0.5)
     video = page.locator("video")
-    page.evaluate(
-        """() => {
-          window.rotations = [];
-          screen.orientation.lock = async mode => rotations.push(mode);
-          screen.orientation.unlock = () => rotations.push('unlock');
-        }"""
-    )
     for width, height in [(1920, 810), (390, 844), (800, 600), (844, 390)]:
         page.set_viewport_size({"width": width, "height": height})
         page.dblclick("video")
@@ -203,8 +156,6 @@ def test_fullscreen_fit(party):
             page.keyboard.press("a")
         page.keyboard.press("f")
         page.wait_for_function("!document.fullscreenElement")
-        page.wait_for_function("rotations.at(-1) === 'unlock'")
-        assert page.evaluate("rotations.splice(0)") == ["landscape", "unlock"]
     setting(page, "#fit", "cover")
     page.reload()
     playing(page, 0.5)

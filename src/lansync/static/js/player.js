@@ -50,19 +50,8 @@ function volume(x) {
   v.volume = Math.min(1, Math.max(0, x));
   v.muted = false;
 }
-async function orient(full) {
-  const orientation = window.screen.orientation;
-  if (!orientation?.lock) return;
-  try {
-    if (full) await orientation.lock("landscape");
-    else orientation.unlock();
-  } catch {
-    // Orientation locks are optional and may require native fullscreen.
-  }
-}
 function expanded(full) {
   const screen = $("screen");
-  if (screen.classList.contains("expanded") !== full) orient(full);
   screen.classList.toggle("expanded", full);
   icon("full", full, full ? "Exit fullscreen" : "Fullscreen", "F");
   settings(false);
@@ -136,7 +125,6 @@ function reveal() {
   }, 3000);
 }
 function settings(open) {
-  if (open) $("touch-controls").hidden = true;
   $("settings").hidden = !open;
   $("gear").setAttribute("aria-expanded", open);
   reveal();
@@ -154,18 +142,15 @@ function bind() {
       settings(false);
   });
   $("join").onclick = play;
-  $("play").onclick = $("touch-play").onclick = toggle;
-  const overlay = $("touch-controls");
-  let clickTimer, touch, showOverlay;
+  $("play").onclick = toggle;
+  let clickTimer, waking;
   v.onpointerdown = (e) => {
-    touch = e.pointerType === "touch";
-    showOverlay = overlay.hidden || screen.classList.contains("idle");
+    waking = e.pointerType !== "mouse" && screen.classList.contains("idle");
   };
   v.onclick = (e) => {
-    clearTimeout(clickTimer);
     if (!$("settings").hidden) return settings(false);
-    overlay.hidden = !touch || !showOverlay;
-    if (touch) return reveal();
+    if (waking) return reveal();
+    clearTimeout(clickTimer);
     if (e.detail === 2) fullscreen();
     else clickTimer = setTimeout(toggle, 260);
   };
@@ -279,7 +264,6 @@ function detach() {
   v.load();
 }
 export function unload() {
-  $("touch-controls").hidden = true;
   sequence++;
   loading = true;
   waiting = 0;
@@ -399,7 +383,6 @@ export function update() {
   const ahead = Math.max(0, buffered - v.currentTime);
   slider.style.setProperty("--buffer", `${(100 * buffered) / media.duration}%`);
   icon("play", state.playing, state.playing ? "Pause" : "Play", "K");
-  icon("touch-play", state.playing, state.playing ? "Pause" : "Play", "K");
   $("speed").value = state.speed;
   const stall = state.buffering.length > 0;
   const running = state.playing && !stall;
