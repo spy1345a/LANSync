@@ -44,8 +44,8 @@ Dialogue: 0,0:00:00.00,0:00:23.00,Default,,0,0,0,,Watch
                 args=["--autoplay-policy=no-user-gesture-required"]
             )
 
-            def join():
-                page = browser.new_context().new_page()
+            def join(**options):
+                page = browser.new_context(**options).new_page()
                 page.add_init_script(
                     "window.WebSocket=class extends WebSocket{constructor(...args){super(...args);window.socket=this}}"
                 )
@@ -99,6 +99,31 @@ def setting(page, selector, value):
     page.select_option(selector, value)
     page.keyboard.press("Escape")
     page.wait_for_selector("#settings", state="hidden")
+
+
+def test_touch_seek(party):
+    join, _ = party
+    page, peer = join(has_touch=True), join()
+    page.get_by_text("Direct", exact=True).click()
+    playing(peer, 0.5)
+    page.click("#play")
+    peer.wait_for_function("document.querySelector('video').paused")
+    start = position(peer)
+    box = page.locator("video").bounding_box()
+    for side, count, delta in [(0.8, 3, 20), (0.2, 2, 10)]:
+        for _ in range(count):
+            page.touchscreen.tap(
+                box["x"] + box["width"] * side, box["y"] + box["height"] / 2
+            )
+        peer.wait_for_function(
+            "t => Math.abs(document.querySelector('video').currentTime - t) < 0.4",
+            arg=start + delta,
+            timeout=3000,
+        )
+        assert page.locator("#seek-feedback").is_visible()
+    page.wait_for_selector("#seek-feedback", state="hidden")
+    assert peer.locator("video").evaluate("v => v.paused")
+    assert not page.locator("#screen.expanded").count()
 
 
 def test_viewer_lifecycle(party, monkeypatch):

@@ -178,7 +178,8 @@ html:has(#screen.expanded) {
   bottom: calc(76px + env(safe-area-inset-bottom));
   max-height: calc(100% - 86px - env(safe-area-inset-bottom));
 }
-#fit-feedback {
+#fit-feedback,
+#seek-feedback {
   position: absolute;
   top: 12%;
   left: 50%;
@@ -188,6 +189,9 @@ html:has(#screen.expanded) {
   border-radius: 8px;
   white-space: nowrap;
   pointer-events: none;
+}
+#seek-feedback {
+  top: 45%;
 }
 #controls,
 #status {
