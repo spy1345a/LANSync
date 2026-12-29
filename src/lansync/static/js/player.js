@@ -348,7 +348,7 @@ async function start(force) {
     burn = bitmap(),
     m = media;
   loading = true;
-  $("status").textContent = "Loading…";
+  $("status").textContent = "Buffering…";
   $("error").textContent = "";
   const choice = force || (await choose(m, audio, burn));
   if (token !== sequence || m.id !== state.media) return;
@@ -364,7 +364,7 @@ async function start(force) {
       report(`Playback failed: ${reason}`);
       loading = true;
       send("ready");
-      $("status").textContent = "Unavailable";
+      $("status").textContent = "";
     }
   }
   v.onloadedmetadata = () => {
@@ -481,21 +481,16 @@ export function update() {
     reported = false;
     waiting = 0;
   }
-  $("status").classList.toggle(
-    "synced",
-    !stall && !waiting && !blocked && Math.abs(drift) < 0.25,
-  );
-  $("status").textContent = stall
+  const status = stall
     ? state.buffering.includes(who)
       ? "Buffering on this device…"
       : `Waiting for ${state.buffering.length} viewer${state.buffering.length === 1 ? "" : "s"}…`
     : waiting
-      ? "Loading…"
-      : blocked
-        ? "Join to synchronize"
-        : Math.abs(drift) < 0.25
-          ? "Synchronized"
-          : "Correcting drift";
+      ? "Buffering…"
+      : !blocked && Math.abs(drift) >= 0.25
+        ? "Syncing…"
+        : "";
+  if ($("status").textContent !== status) $("status").textContent = status;
   const a = media.audio[$("audio").value];
   const convert =
     mode !== "direct" && a && (a.codec !== "aac" || a.channels > 2);
@@ -506,6 +501,6 @@ Buffered ahead: ${ahead.toFixed(1)} s${hls ? ` · target ${bufferAhead} s` : " �
 Mode: ${mode === "direct" ? "Direct · browser decoder" : mode === "copy" ? "Video remux · " + media.codec : "Transcode · " + (stats.pipeline || "awaiting segment")}
 Audio: ${a?.codec || "none"}${convert ? " → AAC stereo" : ""}
 ${stats.kbps ? `Video segment: ${stats.kbps} kb/s · ${stats.speed || ""}\n` : ""}${media.capabilities ? `Browser estimate: smooth ${media.capabilities.smooth}, efficient ${media.capabilities.powerEfficient}\n` : ""}Output: ${mode === "encode" ? "H.264" : media.codec}
-Drift: ${Math.round(drift * 1000)} ms · RTT: ${rtt === undefined ? "—" : Math.round(rtt * 1000) + " ms"} · ${$("status").textContent}`;
+Drift: ${Math.round(drift * 1000)} ms · RTT: ${rtt === undefined ? "—" : Math.round(rtt * 1000) + " ms"} · ${status || (blocked ? "Join to synchronize" : "Synchronized")}`;
 }
 setInterval(update, 200);
