@@ -31,6 +31,7 @@ def test_failed_socket_write_releases_buffering_viewer():
                 "type": "websocket",
                 "scheme": "ws",
                 "path": "/ws",
+                "query_string": b"",
                 "headers": [
                     (b"host", b"testserver"),
                     (b"origin", b"http://testserver"),
@@ -65,11 +66,47 @@ def test_serialized_controls_and_stale_revisions():
     assert not session.playing and session.rev == 8 and session.base == 22
     control(1, "play")
     control(2, "buffer")
-    control(1, "buffer")
+    assert not session.stalls  # Delayed report from before the seek.
+    control(2, "buffer", revision=session.rev)
+    control(1, "buffer", revision=session.rev)
+    assert session.stalls[1] == session.stalls[2]
     session.ready(1)
     assert session.position(session.at + 5) == session.base
     session.ready(2)
     assert session.position(session.at + 5) == pytest.approx(session.base + 5)
+    control(3, "buffer", revision=session.rev)
+    assert not session.stalls
+
+
+def test_reconnect_replaces_stalled_socket(tmp_path):
+    app = create_app(tmp_path)
+    session = app.state.session
+    session.media = "movie"
+    session.playing = True
+    session.duration = 100
+    with TestClient(app) as client:
+
+        def join():
+            return client.websocket_connect(
+                "/ws?tab=one", headers={"origin": "http://testserver"}
+            )
+
+        with join() as old:
+            old.receive_json()
+            old.send_json({"op": "buffer", "media": "movie"})
+            assert old.receive_json()["buffering"]
+            with join() as new:
+                state = new.receive_json()
+                assert state["viewers"] == 1 and not state["buffering"]
+                with pytest.raises(WebSocketDisconnect) as exc:
+                    old.receive_json()
+                assert exc.value.code == 4001
+                new.send_json({"op": "pause", "media": "movie"})
+                assert not new.receive_json()["playing"]
+                new.send_text("broken")
+                with pytest.raises(WebSocketDisconnect):
+                    new.receive_json()
+        assert not session.clients and not session.tabs
 
 
 def test_control(movie):

@@ -9,6 +9,9 @@ let media,
   loading = true,
   blocked = false,
   waiting = 0,
+  reported = false,
+  started = false,
+  lastSeek,
   attempting = false;
 const thresholds = { soft: 0.1, hard: 0.5 };
 const bufferAhead = 24; // Seconds of media, independent of the shared clock.
@@ -131,6 +134,7 @@ function bind() {
     slider = $("seek");
   screen.onpointermove = screen.onpointerup = screen.onfocusin = reveal;
   v.onplay = v.onpause = reveal;
+  v.onplaying = () => (started = true);
   document.addEventListener("visibilitychange", update);
   $("gear").onclick = () => settings($("settings").hidden);
   document.addEventListener("pointerdown", (e) => {
@@ -263,6 +267,8 @@ export function unload() {
   sequence++;
   loading = true;
   waiting = 0;
+  reported = started = false;
+  lastSeek = state.seekRevision;
   blocked = false;
   media = null;
   clear();
@@ -380,10 +386,17 @@ export function update() {
   $("speed").value = state.speed;
   const stall = state.buffering.length > 0;
   const running = state.playing && !stall;
+  const requestedSeek = state.seekRevision !== lastSeek;
+  if (requestedSeek) {
+    lastSeek = state.seekRevision;
+    waiting = 0;
+    reported = false;
+  }
   if (!running && !v.paused) v.pause();
   if (
     v.readyState >= 1 &&
     !v.seeking &&
+    (requestedSeek || !running || v.readyState >= 3) &&
     Math.abs(drift) > (running ? thresholds.hard : 0.05)
   ) {
     v.currentTime = t;
@@ -406,12 +419,19 @@ export function update() {
     !v.error
   ) {
     waiting ||= performance.now();
-    if (performance.now() - waiting > 1200 && !state.buffering.includes(who)) {
+    if (
+      started &&
+      !reported &&
+      !stall &&
+      who !== undefined &&
+      performance.now() - waiting > 1200
+    ) {
       send("buffer");
-      waiting = performance.now();
+      reported = true;
     }
   } else {
-    if (waiting || state.buffering.includes(who)) send("ready");
+    if (reported || state.buffering.includes(who)) send("ready");
+    reported = false;
     waiting = 0;
   }
   $("status").classList.toggle(
@@ -419,7 +439,9 @@ export function update() {
     !stall && !waiting && !blocked && Math.abs(drift) < 0.25,
   );
   $("status").textContent = stall
-    ? "Buffering · viewer " + state.buffering.join(", ")
+    ? state.buffering.includes(who)
+      ? "Buffering on this device…"
+      : `Waiting for ${state.buffering.length} viewer${state.buffering.length === 1 ? "" : "s"}…`
     : waiting
       ? "Loading…"
       : blocked

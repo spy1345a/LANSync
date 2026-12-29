@@ -251,8 +251,9 @@ video encoder. The browser controls its own hardware decoding.
 * WebSocket revisions and monotonic timestamps define playback. The client
   samples round trips every 2.5 seconds; drift thresholds in `player.js`
   default to 100 ms for gradual adjustment and 500 ms for seeking.
-  Buffering over 1.2 seconds can pause the group for up to 12 seconds,
-  with a 10-second cooldown. Tab suspension, autoplay restrictions and
+  After playback starts, buffering over 1.2 seconds can pause the group for
+  up to four seconds, with a shared 10-second cooldown. Reconnecting the same
+  page replaces its previous socket. Tab suspension, autoplay restrictions and
   unstable connections can increase drift. This is not frame-locked playback.
 
 </details>
