@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lansync-video"
-version = "1.0.0"
+version = "0.4.2"
 description = "Synchronized private network video playback"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "BSD-3-Clause"
 license-files = ["LICENSE", "THIRD_PARTY_LICENSES"]
-dependencies = ["fastapi>=0.115", "starlette>=0.49.1", "uvicorn>=0.30", "websockets>=14", "psutil>=6", "cryptography>=42"]
+dependencies = ["fastapi>=0.115", "starlette>=0.49.1", "uvicorn>=0.30", "websockets>=14", "psutil>=6"]
 
 [project.scripts]
 lansync = "lansync.cli:main"
