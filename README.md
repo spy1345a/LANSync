@@ -12,13 +12,10 @@ subtitles.
 
 > [!IMPORTANT]
 > **Use LANSync only on your own device or on trusted private networks.**
-> Do not expose the server directly to the public internet. LANSync has no
-> login and provides no built-in SSL/TLS or other encryption for video streams
-> or playback commands. Anyone who can reach the server can control playback
-> and save the media they receive.
->
+> HTTPS encrypts video and playback commands by default, but LANSync has no
+> login. Anyone who can reach the server can control playback and save the
+> media they receive. Do not expose the server directly to the public internet.
 > For remote viewing, use a private VPN such as WireGuard or Tailscale.
-> A future release may add HTTPS support using a self-signed certificate.
 
 [Quick start](#quick-start) · [Installation](#installation) · [Playback](#playback) · [Hardware acceleration](#hardware-acceleration) · [CLI options](#cli-options)
 
@@ -32,11 +29,42 @@ cd ~/Videos
 lansync
 ```
 
-1. **Open the library.** Visit [localhost:8000](http://localhost:8000) on the server.
+1. **Open the library.** Visit [https://localhost:8000](https://localhost:8000) on the server. Expect a [self-signed certificate warning](#https-and-certificates).
 2. **Invite viewers.** Share the LAN or VPN URL printed in the terminal. Other viewers only need a browser.
 3. **Pick a video.** Select a thumbnail to start playback for everyone. If the browser blocks autoplay, click **Join Playback**.
 
 Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal to stop the server.
+
+## HTTPS and certificates
+
+`lansync` starts HTTPS and secure WebSockets (`wss://`) on the same port.
+It generates a self-signed certificate locally, with no separate setup or
+internet connection. Use the exact `https://` URL printed for your network.
+
+**On first connection**, browsers normally warn that the certificate is
+not trusted. Open the certificate details and compare its SHA-256 fingerprint
+with the one printed in the server terminal. Only accept an exception for
+this site if they match. Each viewer may need to do this separately.
+
+The certificate covers `localhost`, both loopback addresses, and the IPs
+listed at startup for the selected interface family. The default bind covers
+IPv4 LAN and VPN addresses. Use `--host ::` for IPv6 or `--host ADDRESS` for
+a specific address. Restart LANSync after joining a new network or changing
+IP addresses so it can detect them.
+
+LANSync reuses `~/.lansync/server.pem` in your home directory. **Keep this
+file private**: it contains the private key as well as the certificate.
+At startup, LANSync replaces the certificate if a required address is missing
+or it expires within seven days. Verify the new fingerprint after renewal.
+
+To explicitly disable encryption for this run, use:
+
+```sh
+lansync --https false
+```
+
+This serves plain HTTP and WebSockets (`ws://`) instead. Use the printed
+`http://` links. LANSync never falls back to HTTP automatically.
 
 ## Installation
 
@@ -218,6 +246,7 @@ video encoder. The browser controls its own hardware decoding.
 | Problem | What to check |
 |---|---|
 | The server won’t start | Run `ffmpeg -version` and `ffprobe -version`. Check the media path and try `--port 9000` if the default port is busy. |
+| Browser shows a certificate warning | [Verify the fingerprint](#https-and-certificates) against the server terminal. If it differs, check the URL and do not proceed. |
 | Other viewers can’t connect | Share the LAN or VPN address, not `localhost`. Check the route and firewall. LANSync lists interface addresses but doesn’t change network rules. |
 | The GPU isn’t detected | Run `lansync --list-hwaccel`. On Linux, check your account’s read/write access to the render device, often through the `render` group. |
 | Playback stutters | Open **Stream information** to check the active pipeline. Try `--max-transcodes 1` to reduce contention or `--hwaccel cpu` to isolate driver issues. |
@@ -314,7 +343,8 @@ Use either `--dir` or `--file`, never both. Paths can be relative or absolute.
 | `--dir PATH` | Current directory | Scan a folder and its subfolders for videos. |
 | `--file PATH` | — | Share one video and its matching subtitles. |
 | `--host ADDRESS` | `0.0.0.0` | Choose the address to listen on. The default listens on all IPv4 interfaces. Use `127.0.0.1` for local access only. |
-| `--port PORT` | `8000` | Set the shared HTTP and WebSocket port, from `1` to `65535`. |
+| `--port PORT` | `8000` | Set the shared web and WebSocket port, from `1` to `65535`. |
+| `--https true\|false` | `true` | Use automatic self-signed HTTPS and WSS. Set `--https false` for unencrypted HTTP and WS. |
 | `--hwaccel BACKEND` | `auto` | Detect hardware automatically, force `cpu`, or request `vaapi`, `qsv`, `nvenc`, `amf`, `videotoolbox`, `d3d11va`, `dxva2`, or `v4l2m2m`. |
 | `--gpu-device DEVICE` | `auto` | Select a GPU by DRM render path for VAAPI/QSV or by index for NVIDIA, such as `/dev/dri/renderD128` or `0`. |
 | `--max-transcodes N` | `2` | Limit concurrent streaming segment jobs. Set a positive integer. |

@@ -3,13 +3,19 @@ import socket
 import psutil
 
 
-def addresses(host, port):
+def endpoints(host):
     if host not in ("0.0.0.0", "::"):
-        yield f"{host}: http://{'[' + host + ']' if ':' in host else host}:{port}"
+        yield host, host
         return
     family = socket.AF_INET6 if host == "::" else socket.AF_INET
     for name, entries in psutil.net_if_addrs().items():
         for entry in entries:
             if entry.family == family:
-                ip = entry.address
-                yield f"{name}: http://{'[' + ip + ']' if ':' in ip else ip}:{port}"
+                yield name, entry.address
+
+
+def addresses(interfaces, port, https):
+    scheme = "https" if https else "http"
+    for name, host in interfaces:
+        authority = f"[{host}]" if ":" in host else host
+        yield f"{name}: {scheme}://{authority}:{port}"
