@@ -47,8 +47,19 @@ function volume(x) {
   v.volume = Math.min(1, Math.max(0, x));
   v.muted = false;
 }
+async function orient(full) {
+  const orientation = window.screen.orientation;
+  if (!orientation?.lock) return;
+  try {
+    if (full) await orientation.lock("landscape");
+    else orientation.unlock();
+  } catch {
+    // Orientation locks are optional and may require native fullscreen.
+  }
+}
 function expanded(full) {
   const screen = $("screen");
+  if (screen.classList.contains("expanded") !== full) orient(full);
   screen.classList.toggle("expanded", full);
   icon("full", full, full ? "Exit fullscreen" : "Fullscreen", "F");
   settings(false);
